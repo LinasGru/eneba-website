@@ -2,3 +2,21 @@ lexik_jwt_authentication:
     secret_key: '%env(resolve:JWT_SECRET_KEY)%'
     public_key: '%env(resolve:JWT_PUBLIC_KEY)%'
     pass_phrase: '%env(JWT_PASSPHRASE)%'
+    # 1 hour; the frontend logs out on the first 401 after that.
+    token_ttl: 3600
+    # The JWT is read only from the Authorization header (no cookies -> no CSRF surface).
+    token_extractors:
+        authorization_header:
+            enabled: true
+            prefix: Bearer
+            name: Authorization
+
+# Tests sign with HMAC and a test-only secret from .env.test, so they need neither the
+# local RSA key files nor their passphrase (.env.local is not loaded in the test env).
+when@test:
+    lexik_jwt_authentication:
+        encoder:
+            signature_algorithm: HS256
+        secret_key: '%env(JWT_TEST_SECRET)%'
+        public_key: ~
+        pass_phrase: ''

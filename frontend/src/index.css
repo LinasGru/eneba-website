@@ -47,3 +47,8 @@ body {
 @utility btn-primary {
   @apply inline-flex items-center justify-center bg-accent px-6 py-3 font-bold text-accent-ink transition hover:brightness-105 disabled:cursor-not-allowed disabled:opacity-50;
 }
+
+/* Text inputs on dark panels (auth and checkout forms) */
+@utility input {
+  @apply block h-12 w-full border border-line bg-field px-4 text-white placeholder:text-white/50 focus:border-accent focus:outline-none aria-invalid:border-danger;
+}

@@ -112,6 +112,9 @@ sellers ──< offers                     banners, home_blocks (homepage conten
 - `frontend/.env.production` **is committed on purpose**: it only holds `VITE_API_URL`, the public API address
   that anyone can read in the shipped bundle anyway. Keeping it in the repo makes Vercel builds reproducible
   without dashboard configuration. Vite uses it for `npm run build`; `npm run dev` uses `.env.local`.
+- `backend/.env.test` holds `JWT_TEST_SECRET`, an HMAC key that **only** the test environment uses to sign JWTs
+  (`when@test` in `lexik_jwt_authentication.yaml`). No deployed environment accepts it, so it is not a secret,
+  and tests need neither the local RSA key files nor their passphrase.
 
 ## Deployment
 
@@ -145,6 +148,9 @@ Browser ──► Vercel (static SPA, frontend/) ──fetch──► Render (Do
 |--------|---------------|------|------------------------------------------|
 | GET    | `/`           | —    | `{name, health}` index of the API         |
 | GET    | `/api/health` | —    | `{status, db}`; 503 if the DB is down     |
+| POST   | `/api/auth/register` | — | `{email, password}` (8–128 chars) → 201 `{token, user}`; 409 email taken; 422 `violations` |
+| POST   | `/api/auth/login` | — | `{email, password}` → 200 `{token, user}`; 401 invalid credentials; 429 after 5 failures/min |
+| GET    | `/api/auth/me` | JWT | `{id, email, created_at}`; 401 without a valid token |
 | GET    | `/api/products` | — | Catalog page: `{items, total, page, pages, page_size}` (24 per page) |
 | GET    | `/api/products/filters` | — | `{platforms, regions, types, price: {min, max}}` for the filter sidebar |
 | GET    | `/api/products/{slug}` | — | Product + all offers (cheapest in-stock first) with seller and `in_stock`; 404 if unknown |
@@ -211,6 +217,24 @@ renders the list with `HomeBlocks.tsx`:
 Covered by `HomeBlocks.test.tsx` (order, unknown types, crash isolation + retry) and `tests/Home/HomeApiTest.php`
 (order/active from the DB, every `source_url` works, in-stock only, deals sorted, paid orders drive bestsellers).
 
+## Authentication
+
+- **Register** (`AuthController`): DTO validation (422), password hashed with Symfony's password hasher (`auto`:
+  bcrypt/argon2id), emails stored lowercased. A duplicate email is rejected by the **unique index** (409), so two
+  simultaneous sign-ups cannot both succeed. Returns a token right away.
+- **Login**: Symfony's `json_login` firewall + lexik JWT (RS256, 1 h). Failures return one generic 401 message,
+  so login does not reveal which emails are registered. `login_throttling` allows 5 failed attempts per minute
+  per email+IP (and 25 per IP), then **429** with `Retry-After`. In production, Render's proxy is trusted
+  (`trusted_proxies`) so the limit applies to the real client IP, not to the load balancer.
+- **Protected endpoints** are enforced in `security.yaml` `access_control` (`/api/auth/me`, `/api/orders`):
+  no/invalid/expired token → **401** `{error: "unauthorized"}` (`JwtResponseListener`). React's `RequireAuth`
+  only redirects to `/login?next=…` for a better UX; `next` must be a same-site path (no open redirect).
+- **Frontend**: `authStore` (Zustand, persisted) keeps token + user and the token's expiry; any 401 from the API
+  logs out and drops cached private data.
+
+Tests: `tests/Auth/AuthTest.php` (register, hashing, duplicate/case, validation, login, no enumeration, tampered
+token, throttling → 429) and `RequireAuth.test.tsx` (redirect with `next`, expired token, safe redirects).
+
 ## Scope & shortcuts
 
 What was simplified, why, and how it would be done in production.
@@ -229,4 +253,7 @@ What was simplified, why, and how it would be done in production.
 | Search in PostgreSQL (`pg_trgm`) with a hand-tuned similarity threshold; no synonyms/abbreviations ("gta" does not find Grand Theft Auto), no accent folding, English titles only | One database, no extra service; tuned and tested on the seed catalog | Dedicated engine (Meilisearch/OpenSearch/Typesense) with synonyms, `unaccent`, per-language analyzers, popularity signals and ranking tuned on real query logs |
 | Offset pagination (`LIMIT/OFFSET`) with the total from `count(*) OVER ()` | Simple, page numbers in the URL, fine for ~100 products | Keyset (cursor) pagination on the sort key for large catalogs; cached or estimated totals |
 | Listing computes min price and stock per request (aggregate over offers and keys) | Always correct with lazy reservation expiry, cheap at this size | Denormalised `min_price_cents` / `stock` columns updated on key changes, or a search index (OpenSearch/Meilisearch) |
+| JWT kept in `localStorage`, 1 h lifetime, no refresh token; logout only forgets the token | Simple to explain; the API has no cookies, so no CSRF handling is needed | Short-lived access token in memory + refresh token in an `httpOnly`, `Secure`, `SameSite` cookie with rotation; server-side revocation (token blocklist) on logout and password change |
+| No email verification, password reset or account deletion | Out of scope for a demo shop | Verification and reset links via a mail service (signed, expiring tokens), GDPR deletion/export |
+| Login throttling counters in the filesystem cache | One Render instance | Shared store (Redis) so the limit holds across instances; CAPTCHA after repeated failures |
 | Tests share one seeded Neon `test` branch (no per-test isolation) | No local Postgres; tests are few | Per-run DB (Neon branch per CI run or Testcontainers) and transaction rollback per test |

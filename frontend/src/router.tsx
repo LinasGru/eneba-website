@@ -1,5 +1,6 @@
 import { createBrowserRouter } from 'react-router'
 import { Layout } from './components/Layout'
+import { AuthPage } from './pages/AuthPage'
 import { HomePage } from './pages/HomePage'
 import { NotFoundPage } from './pages/NotFoundPage'
 import { ProductPage } from './pages/ProductPage'
@@ -21,6 +22,9 @@ export const router = createBrowserRouter([
           { path: '/store', element: <StorePage /> },
           { path: '/search', element: <StorePage mode="search" /> },
           { path: '/product/:slug', element: <ProductPage /> },
+          { path: '/login', element: <AuthPage mode="login" /> },
+          { path: '/register', element: <AuthPage mode="register" /> },
+          // Protected pages (/checkout, /orders, /orders/:id) go under <RequireAuth /> in F8.
           { path: '*', element: <NotFoundPage /> },
         ],
       },

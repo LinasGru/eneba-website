@@ -113,6 +113,27 @@ const en = {
   'home.nextSlide': 'Next slide',
   'home.goToSlide': 'Go to slide {n}',
   'home.blockError': 'This section could not be displayed.',
+
+  'header.login': 'Log in',
+  'header.logout': 'Log out',
+
+  'auth.loginTitle': 'Log in',
+  'auth.registerTitle': 'Create an account',
+  'auth.loginRequired': 'Please log in to continue.',
+  'auth.email': 'Email',
+  'auth.password': 'Password',
+  'auth.passwordHint': 'At least 8 characters.',
+  'auth.loginSubmit': 'Log in',
+  'auth.registerSubmit': 'Create account',
+  'auth.submitting': 'Please wait…',
+  'auth.noAccount': 'New to KeyBay?',
+  'auth.createAccount': 'Create an account',
+  'auth.haveAccount': 'Already have an account?',
+  'auth.logIn': 'Log in',
+  'auth.invalidCredentials': 'Invalid email or password.',
+  'auth.tooManyAttempts': 'Too many failed attempts. Please wait a minute and try again.',
+  'auth.emailTaken': 'An account with this email already exists.',
+  'auth.checkFields': 'Please check the highlighted fields.',
 } as const
 
 export type MessageKey = keyof typeof en
@@ -217,6 +238,27 @@ const lt: Record<MessageKey, string> = {
   'home.nextSlide': 'Kita skaidrė',
   'home.goToSlide': 'Eiti į skaidrę {n}',
   'home.blockError': 'Šios skilties nepavyko parodyti.',
+
+  'header.login': 'Prisijungti',
+  'header.logout': 'Atsijungti',
+
+  'auth.loginTitle': 'Prisijungimas',
+  'auth.registerTitle': 'Sukurti paskyrą',
+  'auth.loginRequired': 'Norėdami tęsti, prisijunkite.',
+  'auth.email': 'El. paštas',
+  'auth.password': 'Slaptažodis',
+  'auth.passwordHint': 'Bent 8 simboliai.',
+  'auth.loginSubmit': 'Prisijungti',
+  'auth.registerSubmit': 'Sukurti paskyrą',
+  'auth.submitting': 'Palaukite…',
+  'auth.noAccount': 'Pirmą kartą KeyBay?',
+  'auth.createAccount': 'Sukurti paskyrą',
+  'auth.haveAccount': 'Jau turite paskyrą?',
+  'auth.logIn': 'Prisijungti',
+  'auth.invalidCredentials': 'Neteisingas el. paštas arba slaptažodis.',
+  'auth.tooManyAttempts': 'Per daug nesėkmingų bandymų. Palaukite minutę ir bandykite dar kartą.',
+  'auth.emailTaken': 'Paskyra su šiuo el. paštu jau yra.',
+  'auth.checkFields': 'Patikrinkite pažymėtus laukus.',
 }
 
 export const dictionaries: Record<Lang, Record<MessageKey, string>> = { en, lt }

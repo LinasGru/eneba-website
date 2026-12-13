@@ -8,6 +8,14 @@ framework:
     #esi: true
     #fragments: true
 
+when@prod:
+    framework:
+        # Render's load balancer is the only thing that can reach the container, so trust the direct peer
+        # (REMOTE_ADDR) and read the real client IP from the X-Forwarded-For entry it appends.
+        # Without this every visitor would share one IP, and so one login-throttling bucket.
+        trusted_proxies: '127.0.0.1,REMOTE_ADDR'
+        trusted_headers: ['x-forwarded-for', 'x-forwarded-proto']
+
 when@test:
     framework:
         test: true

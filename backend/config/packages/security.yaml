@@ -1,39 +1,53 @@
 security:
-    # https://symfony.com/doc/current/security.html#registering-the-user-hashing-passwords
     password_hashers:
+        # 'auto' = the strongest algorithm PHP offers (bcrypt/argon2id), upgraded automatically later.
         Symfony\Component\Security\Core\User\PasswordAuthenticatedUserInterface: 'auto'
 
-    # https://symfony.com/doc/current/security.html#loading-the-user-the-user-provider
     providers:
-        users_in_memory: { memory: null }
+        # UserRepository::loadUserByIdentifier (case-insensitive email).
+        app_users:
+            entity: { class: App\Entity\User }
 
     firewalls:
         dev:
-            # Ensure dev tools and static assets are always allowed
             pattern: ^/(_profiler(/|$)|(_wdt|assets|build)/)
             security: false
-        main:
-            lazy: true
-            provider: users_in_memory
 
-            # Activate different ways to authenticate:
-            # https://symfony.com/doc/current/security.html#the-firewall
+        # POST /api/auth/login {email, password} -> {token, user} (JWT, see lexik_jwt_authentication.yaml)
+        login:
+            pattern: ^/api/auth/login$
+            stateless: true
+            provider: app_users
+            json_login:
+                check_path: /api/auth/login
+                username_path: email
+                password_path: password
+                success_handler: lexik_jwt_authentication.handler.authentication_success
+                failure_handler: App\Security\LoginFailureHandler
+            # 5 failed attempts per minute per email+IP (and 25 per IP), then 429 until the window passes.
+            login_throttling:
+                max_attempts: 5
+                interval: '1 minute'
 
-            # https://symfony.com/doc/current/security/impersonating_user.html
-            # switch_user: true
+        # Everything else under /api: stateless, "Authorization: Bearer <jwt>" when present.
+        # Public endpoints work without a token; protected ones are listed in access_control.
+        api:
+            pattern: ^/api
+            stateless: true
+            provider: app_users
+            jwt: ~
 
-    # Note: Only the *first* matching rule is applied
+    # Enforced here in the backend (401 without a valid token), not only by hiding routes in React.
     access_control:
-        # - { path: ^/admin, roles: ROLE_ADMIN }
-        # - { path: ^/profile, roles: ROLE_USER }
+        - { path: ^/api/auth/me, roles: IS_AUTHENTICATED_FULLY }
+        - { path: ^/api/orders, roles: IS_AUTHENTICATED_FULLY }
 
 when@test:
     security:
         password_hashers:
-            # Password hashers are resource-intensive by design to ensure security.
-            # In tests, it's safe to reduce their cost to improve performance.
+            # Password hashers are slow by design; the lowest cost keeps tests fast.
             Symfony\Component\Security\Core\User\PasswordAuthenticatedUserInterface:
                 algorithm: auto
-                cost: 4 # Lowest possible value for bcrypt
-                time_cost: 3 # Lowest possible value for argon
-                memory_cost: 10 # Lowest possible value for argon
+                cost: 4
+                time_cost: 3
+                memory_cost: 10
