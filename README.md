@@ -11,6 +11,14 @@ Depth focus: **Search** (typo tolerance, partial names, autocomplete, ranking) a
 | frontend | Vite, React 19, TypeScript (strict), React Router, TanStack Query, Zustand, Tailwind v4 | Vercel |
 | database | PostgreSQL 18 + `pg_trgm`                                                    | Neon (free)           |
 
+## Live demo
+
+- **Frontend:** https://eneba-website-alpha.vercel.app
+- **API:** https://keybay-api.onrender.com ([health](https://keybay-api.onrender.com/api/health))
+
+The API runs on Render's free tier and sleeps when idle: the first request after a pause can take 30–60 s.
+The frontend shows "API unavailable — retry in a minute" with a Retry button meanwhile.
+
 ## Repository layout
 
 ```
@@ -89,6 +97,7 @@ Browser ──► Vercel (static SPA, frontend/) ──fetch──► Render (Do
 
 | Method | Path          | Auth | Description                              |
 |--------|---------------|------|------------------------------------------|
+| GET    | `/`           | —    | `{name, health}` index of the API         |
 | GET    | `/api/health` | —    | `{status, db}`; 503 if the DB is down     |
 
 All errors are JSON: `{"error": "not_found", "message": "..."}` (see `ApiExceptionListener`).
