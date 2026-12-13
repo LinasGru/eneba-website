@@ -20,11 +20,11 @@ export function RouteErrorPage() {
         <button
           type="button"
           onClick={() => window.location.reload()}
-          className="rounded-md bg-accent px-4 py-2 font-semibold text-accent-ink"
+          className="btn-primary py-2"
         >
           Reload
         </button>
-        <Link to="/" className="rounded-md border border-border px-4 py-2 font-semibold">
+        <Link to="/" className="btn-outline">
           Back to home
         </Link>
       </div>

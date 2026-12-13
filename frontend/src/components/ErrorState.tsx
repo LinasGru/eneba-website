@@ -17,7 +17,7 @@ export function ErrorState({ error, onRetry, retrying = false }: Props) {
       : 'Unexpected error.'
 
   return (
-    <div role="alert" className="rounded-lg border border-danger/40 bg-danger/10 p-4">
+    <div role="alert" className="border-l-4 border-danger bg-surface p-5">
       <p className="font-semibold text-danger">{title}</p>
       <p className="mt-1 text-sm text-muted">{hint}</p>
       {error instanceof ApiError && error.code === 'config_error' && (
@@ -28,7 +28,7 @@ export function ErrorState({ error, onRetry, retrying = false }: Props) {
           type="button"
           onClick={onRetry}
           disabled={retrying}
-          className="mt-3 rounded-md bg-accent px-3 py-1.5 text-sm font-semibold text-accent-ink disabled:opacity-60"
+          className="btn-primary mt-4 px-5 py-2 text-sm"
         >
           {retrying ? 'Retrying…' : 'Retry'}
         </button>

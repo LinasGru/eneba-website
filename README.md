@@ -19,6 +19,14 @@ Depth focus: **Search** (typo tolerance, partial names, autocomplete, ranking) a
 The API runs on Render's free tier and sleeps when idle: the first request after a pause can take 30–60 s.
 The frontend shows "API unavailable — retry in a minute" with a Retry button meanwhile.
 
+## Design
+
+Layout and visual language follow eneba.com (reference screenshots kept outside the repo; they are Eneba's
+artwork): bright violet page with darker violet bands, square corners, an outlined header search box, portrait
+product cards with a dark body, teal region label, lime discount and big price, lighter-violet collapsible
+filter panels, active-filter chips with a yellow "Clear all", and white outlined secondary buttons.
+Name, logo and cover art are our own (generated placeholders); tokens live in `frontend/src/index.css`.
+
 ## Repository layout
 
 ```

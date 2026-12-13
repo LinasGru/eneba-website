@@ -1,16 +1,31 @@
 @import "tailwindcss";
 
-/* Design tokens: dark purple marketplace look. Used as bg-surface, text-accent, etc. */
+/*
+ * Design tokens (used as bg-page, text-teal, border-line, ...).
+ * Look: bright violet page, darker violet bands, dark navy product cards, square corners,
+ * teal region labels, lime discounts, yellow primary actions.
+ */
 @theme {
-  --color-page: #12082b;
-  --color-surface: #1e1046;
-  --color-surface-2: #2a185e;
-  --color-border: #3b2778;
-  --color-accent: #ffd23f;
-  --color-accent-ink: #1a0f00;
-  --color-muted: #b7abd9;
-  --color-success: #3ddc97;
-  --color-danger: #ff5d73;
+  --color-page: #4a1fb8;        /* main background */
+  --color-band: #3a1592;        /* nav bar and darker page sections */
+  --color-panel: #5a2fd2;       /* sidebar panels, tiles */
+  --color-field: #3d1c9e;       /* inputs inside panels */
+  --color-surface: #1e0b4e;     /* product card body, boxes */
+  --color-surface-2: #2b1468;   /* skeletons, chips on dark */
+  --color-line: #6a45dc;        /* borders on violet */
+  --color-border: #34197a;      /* borders on dark surfaces */
+  --color-accent: #ffc94a;      /* primary buttons, "Clear all" */
+  --color-accent-ink: #1a1200;
+  --color-teal: #46e0bf;        /* region labels */
+  --color-lime: #8fe31a;        /* discounts, in stock */
+  --color-muted: #c9bcf5;
+  --color-success: #8fe31a;
+  --color-danger: #ff6b81;
+
+  --radius-sm: 0;               /* square corners everywhere */
+  --radius: 0;
+  --radius-md: 0;
+  --radius-lg: 0;
 }
 
 html,
@@ -22,4 +37,13 @@ body,
 body {
   @apply bg-page text-white antialiased;
   font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+}
+
+/* Reusable button looks */
+@utility btn-outline {
+  @apply inline-flex items-center justify-center border-2 border-white px-6 py-2 font-bold text-white transition hover:bg-white hover:text-page disabled:pointer-events-none disabled:opacity-40;
+}
+
+@utility btn-primary {
+  @apply inline-flex items-center justify-center bg-accent px-6 py-3 font-bold text-accent-ink transition hover:brightness-105 disabled:cursor-not-allowed disabled:opacity-50;
 }

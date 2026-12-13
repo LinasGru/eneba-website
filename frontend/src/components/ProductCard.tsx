@@ -2,6 +2,10 @@ import { Link } from 'react-router'
 import { discountPercent, formatEur } from '../lib/format'
 import type { ProductListItem } from '../lib/types'
 
+/**
+ * Store card: portrait cover with the platform on a dark strip at its bottom,
+ * dark body with title, region (teal), "From" + struck MSRP + lime discount, big price.
+ */
 export function ProductCard({ product }: { product: ProductListItem }) {
   const price = product.min_price_cents // null = out of stock
   const discount = discountPercent(price, product.msrp_cents)
@@ -9,35 +13,40 @@ export function ProductCard({ product }: { product: ProductListItem }) {
   return (
     <Link
       to={`/product/${product.slug}`}
-      className="group flex flex-col overflow-hidden rounded-lg border border-border bg-surface transition hover:-translate-y-0.5 hover:border-accent/60"
+      className="group flex flex-col border border-transparent bg-surface transition hover:border-teal"
     >
-      <div className="relative aspect-[2/1] bg-surface-2">
-        <img src={product.image_url} alt="" loading="lazy" className="h-full w-full object-cover" />
-        {discount !== null && (
-          <span className="absolute left-2 top-2 rounded bg-success px-1.5 py-0.5 text-xs font-bold text-page">
-            -{discount}%
-          </span>
-        )}
+      <div className="relative aspect-[3/4] overflow-hidden bg-surface-2">
+        <img
+          src={product.image_url}
+          alt=""
+          loading="lazy"
+          className="h-full w-full object-cover transition duration-300 group-hover:scale-105"
+        />
+        <div className="absolute inset-x-0 bottom-0 flex items-center justify-center gap-1.5 bg-black/60 py-1 text-xs font-bold">
+          <PlatformDot />
+          {product.platform}
+        </div>
       </div>
 
-      <div className="flex flex-1 flex-col gap-2 p-3">
-        <div className="flex gap-1.5 text-[11px] font-semibold uppercase tracking-wide text-muted">
-          <span className="rounded bg-surface-2 px-1.5 py-0.5">{product.platform}</span>
-          <span className="rounded bg-surface-2 px-1.5 py-0.5">{product.region}</span>
-        </div>
-        <h3 className="line-clamp-2 text-sm font-semibold leading-snug group-hover:text-accent">{product.title}</h3>
+      <div className="flex flex-1 flex-col p-4">
+        <h3 className="line-clamp-2 min-h-10 text-sm leading-5 font-bold">{product.title}</h3>
+        <p className="mt-2 text-sm font-bold tracking-wide text-teal uppercase">{product.region}</p>
 
-        <div className="mt-auto">
+        <div className="mt-auto pt-3">
           {price === null ? (
-            <p className="text-sm font-semibold text-muted">Out of stock</p>
+            <p className="text-lg font-bold text-muted">Out of stock</p>
           ) : (
             <>
-              {discount !== null && (
-                <p className="text-xs text-muted line-through">{formatEur(product.msrp_cents)}</p>
-              )}
-              <p className="text-xs text-muted">
-                From <span className="text-lg font-bold text-white">{formatEur(price)}</span>
+              <p className="text-sm text-muted">
+                From{' '}
+                {discount !== null && (
+                  <>
+                    <span className="line-through">{formatEur(product.msrp_cents)}</span>{' '}
+                    <span className="font-bold text-lime">-{discount}%</span>
+                  </>
+                )}
               </p>
+              <p className="text-2xl leading-tight font-extrabold">{formatEur(price)}</p>
             </>
           )}
         </div>
@@ -46,14 +55,24 @@ export function ProductCard({ product }: { product: ProductListItem }) {
   )
 }
 
+/** Neutral platform marker (no third-party logos). */
+function PlatformDot() {
+  return (
+    <svg viewBox="0 0 16 16" aria-hidden="true" className="size-3.5">
+      <circle cx="8" cy="8" r="7" fill="none" stroke="currentColor" strokeWidth="2" />
+      <circle cx="8" cy="8" r="2.5" fill="currentColor" />
+    </svg>
+  )
+}
+
 export function ProductCardSkeleton() {
   return (
-    <div className="animate-pulse overflow-hidden rounded-lg border border-border bg-surface">
-      <div className="aspect-[2/1] bg-surface-2" />
-      <div className="space-y-2 p-3">
-        <div className="h-3 w-1/3 rounded bg-surface-2" />
-        <div className="h-4 w-full rounded bg-surface-2" />
-        <div className="h-5 w-1/2 rounded bg-surface-2" />
+    <div className="animate-pulse bg-surface">
+      <div className="aspect-[3/4] bg-surface-2" />
+      <div className="space-y-3 p-4">
+        <div className="h-4 w-full bg-surface-2" />
+        <div className="h-3 w-1/3 bg-surface-2" />
+        <div className="h-6 w-1/2 bg-surface-2" />
       </div>
     </div>
   )

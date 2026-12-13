@@ -1,4 +1,5 @@
-import { useState, type FormEvent } from 'react'
+import { useState, type FormEvent, type ReactNode } from 'react'
+import { csvValues, toggleCsv } from '../lib/filters'
 import { TYPE_LABELS } from '../lib/format'
 import type { FilterOptions, ProductType } from '../lib/types'
 
@@ -9,38 +10,54 @@ type Props = {
   onChange: (updates: Record<string, string | null>) => void
 }
 
-/** Toggle one value inside a comma-separated URL param, e.g. platform=Steam,Xbox */
-function toggleCsv(current: string | null, value: string): string | null {
-  const set = new Set((current ?? '').split(',').filter(Boolean))
-  if (set.has(value)) set.delete(value)
-  else set.add(value)
-  return set.size ? [...set].join(',') : null
+/** Collapsible sidebar section (native <details>, no JS state needed). */
+function Panel({ title, count = 0, children }: { title: string; count?: number; children: ReactNode }) {
+  return (
+    <details open className="group border-b border-line/60 last:border-b-0">
+      <summary className="flex cursor-pointer list-none items-center gap-2 px-5 py-4 text-lg font-bold">
+        <span className="flex-1">{title}</span>
+        {count > 0 && (
+          <span className="grid size-5 place-items-center rounded-full bg-accent text-xs text-accent-ink">{count}</span>
+        )}
+        <svg viewBox="0 0 24 24" aria-hidden="true" className="size-5 transition group-open:rotate-180" fill="none" stroke="currentColor" strokeWidth="2.5">
+          <path d="m6 9 6 6 6-6" strokeLinecap="round" strokeLinejoin="round" />
+        </svg>
+      </summary>
+      <div className="px-5 pb-5">{children}</div>
+    </details>
+  )
 }
 
-function CheckboxGroup({ title, name, values, label, params, onChange }: {
-  title: string
+function CheckboxList({ name, values, label, params, onChange }: {
   name: string
   values: string[]
   label?: (v: string) => string
   params: URLSearchParams
   onChange: Props['onChange']
 }) {
-  const selected = new Set((params.get(name) ?? '').split(',').filter(Boolean))
+  const selected = new Set(csvValues(params.get(name)))
   return (
-    <fieldset className="space-y-1.5">
-      <legend className="mb-2 text-xs font-bold uppercase tracking-wide text-muted">{title}</legend>
+    <div className="space-y-3">
       {values.map((v) => (
-        <label key={v} className="flex cursor-pointer items-center gap-2 text-sm">
+        <label key={v} className="flex cursor-pointer items-center gap-3">
           <input
             type="checkbox"
-            className="size-4 accent-[var(--color-accent)]"
+            className="peer sr-only"
             checked={selected.has(v)}
             onChange={() => onChange({ [name]: toggleCsv(params.get(name), v) })}
           />
-          {label ? label(v) : v}
+          {/* custom square checkbox, styled from the hidden input's state */}
+          <span className="grid size-6 shrink-0 place-items-center border-2 border-white/70 peer-checked:border-accent peer-checked:bg-accent peer-focus-visible:outline-2 peer-focus-visible:outline-white">
+            {selected.has(v) && (
+              <svg viewBox="0 0 24 24" className="size-4 text-accent-ink" fill="none" stroke="currentColor" strokeWidth="3">
+                <path d="m5 12 5 5 9-10" strokeLinecap="round" strokeLinejoin="round" />
+              </svg>
+            )}
+          </span>
+          <span>{label ? label(v) : v}</span>
         </label>
       ))}
-    </fieldset>
+    </div>
   )
 }
 
@@ -52,7 +69,7 @@ const toCents = (eur: string) => {
 }
 
 export function FilterSidebar({ options, params, onChange }: Props) {
-  // Price inputs are local until "Apply", so typing does not fire a request per keystroke.
+  // Price inputs are local until submitted, so typing does not fire a request per keystroke.
   const [minEur, setMinEur] = useState(toEur(params.get('min_price')))
   const [maxEur, setMaxEur] = useState(toEur(params.get('max_price')))
 
@@ -61,44 +78,32 @@ export function FilterSidebar({ options, params, onChange }: Props) {
     onChange({ min_price: toCents(minEur), max_price: toCents(maxEur) })
   }
 
-  return (
-    <aside className="space-y-6 rounded-lg border border-border bg-surface p-4">
-      <form onSubmit={applyPrice} className="space-y-2">
-        <p className="text-xs font-bold uppercase tracking-wide text-muted">Price, €</p>
-        <div className="flex items-center gap-2">
-          <input
-            inputMode="decimal"
-            aria-label="Minimum price in euro"
-            placeholder={String(Math.floor(options.price.min / 100))}
-            value={minEur}
-            onChange={(e) => setMinEur(e.target.value)}
-            className="w-full rounded-md border border-border bg-page px-2 py-1.5 text-sm"
-          />
-          <span className="text-muted">–</span>
-          <input
-            inputMode="decimal"
-            aria-label="Maximum price in euro"
-            placeholder={String(Math.ceil(options.price.max / 100))}
-            value={maxEur}
-            onChange={(e) => setMaxEur(e.target.value)}
-            className="w-full rounded-md border border-border bg-page px-2 py-1.5 text-sm"
-          />
-        </div>
-        <button type="submit" className="w-full rounded-md bg-surface-2 py-1.5 text-sm font-semibold hover:bg-border">
-          Apply
-        </button>
-      </form>
+  const field = 'h-12 w-full min-w-0 bg-field px-3 text-white placeholder:text-white/40 focus:outline-2 focus:outline-white'
 
-      <CheckboxGroup
-        title="Type"
-        name="type"
-        values={options.types}
-        label={(v) => TYPE_LABELS[v as ProductType] ?? v}
-        params={params}
-        onChange={onChange}
-      />
-      <CheckboxGroup title="Platform" name="platform" values={options.platforms} params={params} onChange={onChange} />
-      <CheckboxGroup title="Region" name="region" values={options.regions} params={params} onChange={onChange} />
+  return (
+    <aside className="bg-panel">
+      <Panel title="Price range (EUR)">
+        <form onSubmit={applyPrice} className="space-y-3">
+          <div className="flex items-center gap-3">
+            <input inputMode="decimal" aria-label="Minimum price in euro" placeholder={String(Math.floor(options.price.min / 100))} value={minEur} onChange={(e) => setMinEur(e.target.value)} className={field} />
+            <span>-</span>
+            <input inputMode="decimal" aria-label="Maximum price in euro" placeholder={String(Math.ceil(options.price.max / 100))} value={maxEur} onChange={(e) => setMaxEur(e.target.value)} className={field} />
+          </div>
+          <button type="submit" className="btn-outline w-full py-1.5 text-sm">Apply</button>
+        </form>
+      </Panel>
+
+      <Panel title="Type" count={csvValues(params.get('type')).length}>
+        <CheckboxList name="type" values={options.types} label={(v) => TYPE_LABELS[v as ProductType] ?? v} params={params} onChange={onChange} />
+      </Panel>
+
+      <Panel title="Platform" count={csvValues(params.get('platform')).length}>
+        <CheckboxList name="platform" values={options.platforms} params={params} onChange={onChange} />
+      </Panel>
+
+      <Panel title="Region" count={csvValues(params.get('region')).length}>
+        <CheckboxList name="region" values={options.regions} params={params} onChange={onChange} />
+      </Panel>
     </aside>
   )
 }

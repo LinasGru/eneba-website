@@ -6,23 +6,30 @@ import { productQuery } from '../lib/catalog'
 import { discountPercent, formatEur, TYPE_LABELS } from '../lib/format'
 import type { Offer } from '../lib/types'
 
-/** /product/:slug — details, best price box, and every seller's offer (cheapest first). */
+/** /product/:slug — cover + details, best price box, and every seller's offer (cheapest first). */
 export function ProductPage() {
   const { slug = '' } = useParams()
   const product = useQuery(productQuery(slug))
 
   if (product.isPending) {
-    return <div className="h-96 animate-pulse rounded-lg border border-border bg-surface" />
+    return (
+      <div className="grid animate-pulse gap-8 lg:grid-cols-[300px_1fr_340px]">
+        <div className="aspect-[3/4] bg-surface" />
+        <div className="space-y-4">
+          <div className="h-10 w-3/4 bg-surface" />
+          <div className="h-6 w-1/3 bg-surface" />
+        </div>
+        <div className="h-64 bg-surface" />
+      </div>
+    )
   }
 
   if (product.isError) {
     if (product.error instanceof ApiError && product.error.status === 404) {
       return (
         <section className="py-16 text-center">
-          <h1 className="text-2xl font-bold">Product not found</h1>
-          <Link to="/store" className="mt-4 inline-block font-semibold text-accent hover:underline">
-            Browse the store
-          </Link>
+          <h1 className="text-3xl font-extrabold">Product not found</h1>
+          <Link to="/store" className="btn-outline mt-6">Browse the store</Link>
         </section>
       )
     }
@@ -34,76 +41,85 @@ export function ProductPage() {
   const discount = discountPercent(p.min_price_cents, p.msrp_cents)
 
   return (
-    <div className="space-y-8">
+    <div className="space-y-10">
       <nav className="text-sm text-muted">
         <Link to="/store" className="hover:text-white">Store</Link>
-        <span className="mx-2">/</span>
+        <span className="mx-2">›</span>
         <Link to={`/store?type=${p.type}`} className="hover:text-white">{TYPE_LABELS[p.type]}</Link>
+        <span className="mx-2">›</span>
+        <Link to={`/store?platform=${encodeURIComponent(p.platform)}`} className="hover:text-white">{p.platform}</Link>
       </nav>
 
-      <div className="grid gap-6 lg:grid-cols-[1fr_360px]">
-        <div className="space-y-4">
-          <img src={p.image_url} alt="" className="aspect-[2/1] w-full rounded-lg border border-border object-cover" />
-          <h1 className="text-2xl font-bold sm:text-3xl">{p.title}</h1>
-          <dl className="flex flex-wrap gap-2 text-xs font-semibold uppercase tracking-wide">
+      <div className="grid gap-8 lg:grid-cols-[300px_1fr_340px]">
+        <div className="relative aspect-[3/4] self-start overflow-hidden bg-surface">
+          <img src={p.image_url} alt="" className="h-full w-full object-cover" />
+          <div className="absolute inset-x-0 bottom-0 bg-black/60 py-1.5 text-center text-sm font-bold">{p.platform}</div>
+        </div>
+
+        <div className="space-y-5">
+          <h1 className="text-3xl leading-tight font-extrabold">{p.title}</h1>
+          <p className="text-lg font-bold tracking-wide text-teal uppercase">{p.region}</p>
+          <dl className="grid max-w-md grid-cols-[auto_1fr] gap-x-6 gap-y-2">
             {[
               ['Platform', p.platform],
-              ['Region', p.region],
               ['Type', TYPE_LABELS[p.type]],
               ...(p.genre ? [['Genre', p.genre]] : []),
-              ...(p.release_date ? [['Released', p.release_date]] : []),
+              ...(p.release_date ? [['Release date', p.release_date]] : []),
             ].map(([k, v]) => (
-              <div key={k} className="rounded-md bg-surface-2 px-2 py-1">
-                <dt className="inline text-muted">{k}: </dt>
-                <dd className="inline">{v}</dd>
+              <div key={k} className="contents">
+                <dt className="text-muted">{k}</dt>
+                <dd className="font-semibold">{v}</dd>
               </div>
             ))}
           </dl>
-          <p className="max-w-prose text-muted">{p.description}</p>
+          <p className="max-w-prose leading-relaxed text-muted">{p.description}</p>
         </div>
 
         {/* Best price box */}
-        <aside className="h-fit space-y-3 rounded-lg border border-border bg-surface p-5 lg:sticky lg:top-20">
+        <aside className="h-fit space-y-4 bg-surface p-6 lg:sticky lg:top-36">
           {best ? (
             <>
               <p className="text-sm text-muted">
-                Best price from <span className="font-semibold text-white">{best.seller.name}</span>
+                Best offer from <span className="font-bold text-white">{best.seller.name}</span>
               </p>
-              <div className="flex items-end gap-3">
-                <span className="text-3xl font-extrabold">{formatEur(best.price_cents)}</span>
+              <div>
                 {discount !== null && (
-                  <>
-                    <span className="pb-1 text-sm text-muted line-through">{formatEur(p.msrp_cents)}</span>
-                    <span className="mb-1 rounded bg-success px-1.5 py-0.5 text-xs font-bold text-page">-{discount}%</span>
-                  </>
+                  <p className="text-sm text-muted">
+                    <span className="line-through">{formatEur(p.msrp_cents)}</span>{' '}
+                    <span className="font-bold text-lime">-{discount}%</span>
+                  </p>
                 )}
+                <p className="text-4xl font-extrabold">{formatEur(best.price_cents)}</p>
               </div>
               <AddToCartButton offer={best} big />
-              <p className="text-xs text-muted">Digital key · instant delivery after payment</p>
+              <ul className="space-y-1 text-sm text-muted">
+                <li>✓ Digital key, delivered instantly after payment</li>
+                <li>✓ {best.in_stock} in stock from this seller</li>
+              </ul>
             </>
           ) : (
-            <p className="font-semibold text-muted">Out of stock from every seller.</p>
+            <p className="text-lg font-bold text-muted">Out of stock from every seller.</p>
           )}
         </aside>
       </div>
 
-      <section className="space-y-3">
-        <h2 className="text-xl font-bold">
-          Offers <span className="text-base font-normal text-muted">({p.offers.length})</span>
+      <section className="space-y-4">
+        <h2 className="text-2xl font-extrabold">
+          Offers from sellers <span className="text-lg font-semibold text-muted">({p.offers.length})</span>
         </h2>
-        <ul className="divide-y divide-border overflow-hidden rounded-lg border border-border bg-surface">
+        <ul className="space-y-2">
           {p.offers.map((o) => (
-            <li key={o.id} className="flex flex-wrap items-center gap-4 p-4">
-              <div className="min-w-40 flex-1">
-                <p className="font-semibold">{o.seller.name}</p>
-                <p className="text-xs text-muted">
-                  ★ {o.seller.rating.toFixed(2)} · {o.seller.sales_count.toLocaleString('en-IE')} sales
+            <li key={o.id} className="flex flex-wrap items-center gap-x-6 gap-y-3 bg-surface px-5 py-4">
+              <div className="min-w-44 flex-1">
+                <p className="font-bold">{o.seller.name}</p>
+                <p className="text-sm text-muted">
+                  <span className="text-accent">★</span> {o.seller.rating.toFixed(2)} · {o.seller.sales_count.toLocaleString('en-IE')} sales
                 </p>
               </div>
-              <p className={`text-sm ${o.in_stock > 0 ? 'text-success' : 'text-muted'}`}>
+              <p className={`text-sm font-semibold ${o.in_stock > 0 ? 'text-lime' : 'text-muted'}`}>
                 {o.in_stock > 0 ? `${o.in_stock} in stock` : 'Out of stock'}
               </p>
-              <p className="w-24 text-right text-lg font-bold">{formatEur(o.price_cents)}</p>
+              <p className="w-28 text-right text-2xl font-extrabold">{formatEur(o.price_cents)}</p>
               <AddToCartButton offer={o} />
             </li>
           ))}
@@ -120,7 +136,7 @@ function AddToCartButton({ offer, big = false }: { offer: Offer; big?: boolean }
       type="button"
       disabled
       title="Cart coming soon"
-      className={`rounded-md bg-accent font-bold text-accent-ink disabled:cursor-not-allowed disabled:opacity-50 ${big ? 'w-full py-3' : 'px-4 py-2 text-sm'}`}
+      className={`btn-primary ${big ? 'w-full py-4 text-lg' : 'px-5 py-2.5 text-sm'}`}
       aria-label={`Add to cart: ${offer.seller.name}, ${formatEur(offer.price_cents)}`}
     >
       Add to cart

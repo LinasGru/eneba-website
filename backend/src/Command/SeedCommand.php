@@ -196,8 +196,8 @@ final class SeedCommand extends Command
             $imageText = $row['image_text'];
             unset($row['image_text']);
             $row['slug'] = strtolower((string) $slugger->slug($row['title']));
-            // Generated placeholder cover (no third-party artwork). 2:1 like store capsules.
-            $row['image_url'] = 'https://placehold.co/600x300/2a185e/ffd23f/png?font=montserrat&text='.rawurlencode($imageText);
+            // Generated placeholder cover (no third-party artwork). Portrait 3:4 like store box art.
+            $row['image_url'] = 'https://placehold.co/600x800/1e0b4e/ffc94a/png?font=montserrat&text='.rawurlencode($imageText);
 
             $db->insert('products', $row);
             $products[] = ['id' => (int) $db->lastInsertId(), 'msrp' => $row['msrp_cents']];

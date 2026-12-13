@@ -5,20 +5,28 @@ import { FilterSidebar } from '../components/FilterSidebar'
 import { Pagination } from '../components/Pagination'
 import { ProductCard, ProductCardSkeleton } from '../components/ProductCard'
 import { filtersQuery, listParams, productsQuery } from '../lib/catalog'
+import { csvValues, toggleCsv } from '../lib/filters'
+import { formatEur, TYPE_LABELS } from '../lib/format'
+import type { ProductType } from '../lib/types'
 
 const SORT_OPTIONS = [
-  { value: 'relevance', label: 'Most offers' },
+  { value: 'relevance', label: 'Most popular' },
   { value: 'price_asc', label: 'Price: low to high' },
   { value: 'price_desc', label: 'Price: high to low' },
   { value: 'discount', label: 'Biggest discount' },
   { value: 'newest', label: 'Newest' },
 ]
 
-/** Facet keys a user can clear; used for the "Clear filters" button. */
-const FILTER_KEYS = ['platform', 'region', 'type', 'min_price', 'max_price']
+/** Page heading per single selected type, like a category page. */
+const HEADINGS: Record<ProductType, string> = {
+  game: 'Game keys – best prices',
+  dlc: 'DLC – expand your games',
+  gift_card: 'Gift cards – top up any wallet',
+  subscription: 'Subscriptions – Game Pass, PS Plus and more',
+}
 
 /**
- * /store — filter sidebar + sort + product grid + pagination.
+ * /store — heading, filter sidebar, active-filter chips, results count, sort, grid, pagination.
  * All state lives in the URL query string, so links, refresh and back/forward all work.
  */
 export function StorePage() {
@@ -44,84 +52,118 @@ export function StorePage() {
     window.scrollTo({ top: 0, behavior: 'smooth' })
   }
 
-  const hasFilters = FILTER_KEYS.some((k) => params.has(k))
+  // Active filter chips: one per selected value, plus price range.
+  const chips: { key: string; label: string; remove: Record<string, string | null> }[] = []
+  for (const name of ['type', 'platform', 'region'] as const) {
+    for (const v of csvValues(params.get(name))) {
+      chips.push({
+        key: `${name}:${v}`,
+        label: name === 'type' ? (TYPE_LABELS[v as ProductType] ?? v) : v,
+        remove: { [name]: toggleCsv(params.get(name), v) },
+      })
+    }
+  }
+  const min = params.get('min_price')
+  const max = params.get('max_price')
+  if (min || max) {
+    chips.push({
+      key: 'price',
+      label: `${min ? formatEur(Number(min)) : '€0'} – ${max ? formatEur(Number(max)) : '∞'}`,
+      remove: { min_price: null, max_price: null },
+    })
+  }
+
+  const types = csvValues(params.get('type'))
+  const onlyType = types.length === 1 ? types[0] : undefined
+  const heading = onlyType && onlyType in HEADINGS ? HEADINGS[onlyType as ProductType] : 'All products – best prices'
   const data = products.data
 
   return (
-    <div className="grid gap-6 lg:grid-cols-[240px_1fr]">
-      <div className="lg:sticky lg:top-20 lg:self-start">
-        {filters.data ? (
-          // key: re-mount when the URL price changes elsewhere (e.g. "Clear filters"), resetting the inputs
-          <FilterSidebar
-            key={`${params.get('min_price')}-${params.get('max_price')}`}
-            options={filters.data}
-            params={params}
-            onChange={update}
-          />
-        ) : (
-          <div className="h-64 animate-pulse rounded-lg border border-border bg-surface" />
-        )}
-      </div>
+    <div className="space-y-8">
+      <h1 className="text-3xl font-extrabold sm:text-4xl">{heading}</h1>
 
-      <section className="space-y-5">
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <div>
-            <h1 className="text-2xl font-bold">Store</h1>
-            <p className="text-sm text-muted">
-              {data ? `${data.total} products` : ' '}
-              {hasFilters && (
-                <button
-                  type="button"
-                  className="ml-3 font-semibold text-accent hover:underline"
-                  onClick={() => setParams(new URLSearchParams())}
-                >
-                  Clear filters
-                </button>
-              )}
-            </p>
-          </div>
-          <label className="flex items-center gap-2 text-sm">
-            <span className="text-muted">Sort by</span>
-            <select
-              value={params.get('sort') ?? 'relevance'}
-              onChange={(e) => update({ sort: e.target.value === 'relevance' ? null : e.target.value })}
-              className="rounded-md border border-border bg-surface px-2 py-1.5"
-            >
-              {SORT_OPTIONS.map((o) => (
-                <option key={o.value} value={o.value}>
-                  {o.label}
-                </option>
-              ))}
-            </select>
-          </label>
+      <div className="grid gap-6 lg:grid-cols-[280px_1fr]">
+        <div className="lg:sticky lg:top-36 lg:self-start">
+          {filters.data ? (
+            // key: re-mount when the URL price changes elsewhere (chip removed, "Clear all"), resetting the inputs
+            <FilterSidebar key={`${min}-${max}`} options={filters.data} params={params} onChange={update} />
+          ) : (
+            <div className="h-96 animate-pulse bg-panel" />
+          )}
         </div>
 
-        {products.isError && !data && (
-          <ErrorState error={products.error} onRetry={() => void products.refetch()} retrying={products.isFetching} />
-        )}
+        <section className="min-w-0 space-y-5">
+          {chips.length > 0 && (
+            <div className="flex flex-wrap items-center gap-3">
+              {chips.map((c) => (
+                <button
+                  key={c.key}
+                  type="button"
+                  onClick={() => update(c.remove)}
+                  className="flex items-center gap-2 rounded-full bg-surface px-4 py-2 text-sm font-semibold hover:bg-surface-2"
+                  aria-label={`Remove filter ${c.label}`}
+                >
+                  {c.label}
+                  <span aria-hidden="true" className="text-muted">✕</span>
+                </button>
+              ))}
+              <button type="button" className="text-lg text-accent hover:underline" onClick={() => setParams(new URLSearchParams())}>
+                Clear all
+              </button>
+            </div>
+          )}
 
-        {products.isPending && (
-          <div className="grid grid-cols-2 gap-4 sm:grid-cols-3 xl:grid-cols-4">
-            {Array.from({ length: 8 }, (_, i) => <ProductCardSkeleton key={i} />)}
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <p>
+              Results: <span className="font-bold">{data ? data.total : '…'}</span>
+            </p>
+            <label className="flex items-center gap-2 font-bold">
+              <span className="sr-only">Sort by</span>
+              <svg viewBox="0 0 24 24" aria-hidden="true" className="size-5" fill="none" stroke="currentColor" strokeWidth="2">
+                <path d="M7 4v16m0 0-3-3m3 3 3-3M14 6h7M14 12h5M14 18h3" strokeLinecap="round" strokeLinejoin="round" />
+              </svg>
+              <select
+                value={params.get('sort') ?? 'relevance'}
+                onChange={(e) => update({ sort: e.target.value === 'relevance' ? null : e.target.value })}
+                className="cursor-pointer bg-transparent text-lg font-bold focus:outline-none [&>option]:bg-surface"
+              >
+                {SORT_OPTIONS.map((o) => (
+                  <option key={o.value} value={o.value}>
+                    {o.label}
+                  </option>
+                ))}
+              </select>
+            </label>
           </div>
-        )}
 
-        {data && data.items.length === 0 && (
-          <div className="rounded-lg border border-border bg-surface p-8 text-center text-muted">
-            No products match these filters.
-          </div>
-        )}
+          {products.isError && !data && (
+            <ErrorState error={products.error} onRetry={() => void products.refetch()} retrying={products.isFetching} />
+          )}
 
-        {data && data.items.length > 0 && (
-          <div
-            className={`grid grid-cols-2 gap-4 transition-opacity sm:grid-cols-3 xl:grid-cols-4 ${products.isPlaceholderData ? 'opacity-60' : ''}`}
-          >
-            {data.items.map((p) => <ProductCard key={p.id} product={p} />)}
-          </div>
-        )}
+          {products.isPending && (
+            <div className="grid grid-cols-2 gap-6 md:grid-cols-3 xl:grid-cols-4">
+              {Array.from({ length: 8 }, (_, i) => <ProductCardSkeleton key={i} />)}
+            </div>
+          )}
 
-        {data && <Pagination page={data.page} pages={data.pages} onChange={goToPage} />}
-      </section>
+          {data && data.items.length === 0 && (
+            <div className="bg-surface p-10 text-center">
+              <p className="text-lg font-bold">No products match these filters.</p>
+              <button type="button" className="btn-outline mt-4" onClick={() => setParams(new URLSearchParams())}>
+                Clear all filters
+              </button>
+            </div>
+          )}
+
+          {data && data.items.length > 0 && (
+            <div className={`grid grid-cols-2 gap-6 transition-opacity md:grid-cols-3 xl:grid-cols-4 ${products.isPlaceholderData ? 'opacity-60' : ''}`}>
+              {data.items.map((p) => <ProductCard key={p.id} product={p} />)}
+            </div>
+          )}
+
+          {data && <Pagination page={data.page} pages={data.pages} onChange={goToPage} />}
+        </section>
+      </div>
     </div>
   )
 }
