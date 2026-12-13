@@ -66,6 +66,9 @@ npm run build && npm run lint
 - Never committed. Locally in `.env.local` files (gitignored); in production as Render / Vercel environment variables.
 - `backend/.env` contains **placeholders only**.
 - `VITE_*` variables are compiled into public JavaScript — they must never hold secrets.
+- `frontend/.env.production` **is committed on purpose**: it only holds `VITE_API_URL`, the public API address
+  that anyone can read in the shipped bundle anyway. Keeping it in the repo makes Vercel builds reproducible
+  without dashboard configuration. Vite uses it for `npm run build`; `npm run dev` uses `.env.local`.
 
 ## Deployment
 
@@ -91,7 +94,7 @@ Browser ──► Vercel (static SPA, frontend/) ──fetch──► Render (Do
 
 **Frontend — Vercel** (root directory `frontend/`, framework preset Vite)
 - `vercel.json` rewrites every path to `index.html` so deep links like `/product/x` work on refresh.
-- Env var `VITE_API_URL` = the Render URL (public by design: it is compiled into the JS).
+- `VITE_API_URL` (the Render URL) comes from the committed `frontend/.env.production`; no Vercel env vars needed.
 
 ## API
 
