@@ -1,0 +1,27 @@
+# Render Blueprint for the API. Secrets are "sync: false": Render asks for them in the dashboard,
+# they are never stored in this file.
+services:
+  - type: web
+    name: keybay-api
+    runtime: docker
+    plan: free
+    region: frankfurt          # same region as the Neon database (eu-central-1)
+    rootDir: backend
+    dockerfilePath: ./Dockerfile
+    healthCheckPath: /api/health
+    autoDeploy: true
+    envVars:
+      - key: APP_ENV
+        value: prod
+      - key: APP_SECRET
+        generateValue: true
+      - key: DATABASE_URL       # Neon "production" branch, pooled, ...&serverVersion=18&charset=utf8
+        sync: false
+      - key: CORS_ALLOW_ORIGIN  # regex of the Vercel origin, e.g. ^https://keybay\.vercel\.app$
+        sync: false
+      - key: JWT_SECRET_KEY     # PEM contents of the private key
+        sync: false
+      - key: JWT_PUBLIC_KEY     # PEM contents of the public key
+        sync: false
+      - key: JWT_PASSPHRASE
+        sync: false

@@ -1,0 +1,9 @@
+# Keep secrets, local state and dev-only files out of the image.
+.env.local
+.env.*.local
+config/jwt/*.pem
+var/
+vendor/
+tests/
+.phpunit.cache/
+phpunit.dist.xml
