@@ -9,7 +9,7 @@ Depth focus: **Search** (typo tolerance, partial names, autocomplete, ranking) a
 |----------|-----------------------------------------------------------------------------|-----------------------|
 | backend  | PHP 8.3, Symfony 7.4, Doctrine ORM/DBAL, REST + JSON only                   | Render (Docker, free) |
 | frontend | Vite, React 19, TypeScript (strict), React Router, TanStack Query, Zustand, Tailwind v4 | Vercel |
-| database | PostgreSQL 17 + `pg_trgm`                                                    | Neon (free)           |
+| database | PostgreSQL 18 + `pg_trgm`                                                    | Neon (free)           |
 
 ## Repository layout
 
@@ -32,7 +32,8 @@ composer install
 # create backend/.env.local (gitignored) with:
 #   APP_SECRET=<random hex>
 #   JWT_PASSPHRASE=<random hex>
-#   DATABASE_URL="postgresql://USER:PASSWORD@HOST/neondb?sslmode=require&serverVersion=17&charset=utf8"
+#   DATABASE_URL="postgresql://USER:PASSWORD@HOST/neondb?sslmode=require&serverVersion=18&charset=utf8"   (Neon branch: dev)
+# and backend/.env.test.local (gitignored) with DATABASE_URL of the Neon "test" branch (used by PHPUnit)
 php -S 127.0.0.1:8000 -t public
 curl http://127.0.0.1:8000/api/health   # {"status":"ok","db":"ok"}
 ```
