@@ -1,13 +1,17 @@
 import { createBrowserRouter } from 'react-router'
 import { Layout } from './components/Layout'
+import { RequireAuth } from './components/RequireAuth'
 import { AuthPage } from './pages/AuthPage'
+import { CartPage } from './pages/CartPage'
+import { CheckoutPage } from './pages/CheckoutPage'
 import { HomePage } from './pages/HomePage'
 import { NotFoundPage } from './pages/NotFoundPage'
+import { OrderPage } from './pages/OrderPage'
+import { OrdersPage } from './pages/OrdersPage'
 import { ProductPage } from './pages/ProductPage'
 import { RouteErrorPage } from './pages/RouteErrorPage'
 import { StorePage } from './pages/StorePage'
 
-// Routes are added feature by feature (search, cart, checkout, orders, auth still to come).
 export const router = createBrowserRouter([
   {
     element: <Layout />,
@@ -22,9 +26,18 @@ export const router = createBrowserRouter([
           { path: '/store', element: <StorePage /> },
           { path: '/search', element: <StorePage mode="search" /> },
           { path: '/product/:slug', element: <ProductPage /> },
+          { path: '/cart', element: <CartPage /> },
           { path: '/login', element: <AuthPage mode="login" /> },
           { path: '/register', element: <AuthPage mode="register" /> },
-          // Protected pages (/checkout, /orders, /orders/:id) go under <RequireAuth /> in F8.
+          {
+            // Logged-in only (UX). The API enforces it independently with 401/403.
+            element: <RequireAuth />,
+            children: [
+              { path: '/checkout', element: <CheckoutPage /> },
+              { path: '/orders', element: <OrdersPage /> },
+              { path: '/orders/:id', element: <OrderPage /> },
+            ],
+          },
           { path: '*', element: <NotFoundPage /> },
         ],
       },

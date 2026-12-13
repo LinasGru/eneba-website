@@ -151,6 +151,10 @@ Browser ──► Vercel (static SPA, frontend/) ──fetch──► Render (Do
 | POST   | `/api/auth/register` | — | `{email, password}` (8–128 chars) → 201 `{token, user}`; 409 email taken; 422 `violations` |
 | POST   | `/api/auth/login` | — | `{email, password}` → 200 `{token, user}`; 401 invalid credentials; 429 after 5 failures/min |
 | GET    | `/api/auth/me` | JWT | `{id, email, created_at}`; 401 without a valid token |
+| POST   | `/api/orders` | JWT | `{items: [{offer_id, quantity}]}` (1–10 lines, qty 1–10) → 201 pending order, keys reserved 15 min; 409 `out_of_stock` `{offer_id, available}`; 422 invalid / `unknown_offer` |
+| POST   | `/api/orders/{id}/pay` | JWT | `{card_number}` → 200 paid order with keys (again → same keys); 402 `payment_declined`; 409 `reservation_expired` / `order_closed`; 422 `card_not_supported`; 403 not yours |
+| GET    | `/api/orders` | JWT | Own orders, newest first: `[{id, status, total_cents, created_at, paid_at, key_count, line_count, first_title}]` |
+| GET    | `/api/orders/{id}` | JWT | Order with items; `keys` only when paid; `expires_in_seconds` while pending; 403 / 404 |
 | GET    | `/api/products` | — | Catalog page: `{items, total, page, pages, page_size}` (24 per page) |
 | GET    | `/api/products/filters` | — | `{platforms, regions, types, price: {min, max}}` for the filter sidebar |
 | GET    | `/api/products/{slug}` | — | Product + all offers (cheapest in-stock first) with seller and `in_stock`; 404 if unknown |
@@ -235,6 +239,44 @@ Covered by `HomeBlocks.test.tsx` (order, unknown types, crash isolation + retry)
 Tests: `tests/Auth/AuthTest.php` (register, hashing, duplicate/case, validation, login, no enumeration, tampered
 token, throttling → 429) and `RequireAuth.test.tsx` (redirect with `next`, expired token, safe redirects).
 
+## Checkout
+
+```
+cart (localStorage: offer_id + quantity) ─► POST /api/orders ─► order "pending", keys "reserved" for 15 min
+                                                     │
+                       POST /api/orders/{id}/pay ◄───┘   4242 4242 4242 4242 → "paid", keys "sold", codes shown
+                                                         4000 0000 0000 0002 → 402, "failed", keys "available" again
+```
+
+All in `OrderService` (DBAL, one transaction per call):
+
+- **Prices are server-side only.** The client sends `offer_id` + `quantity`; unit prices and the total are read
+  from `offers` inside the transaction and stored on the order. Extra fields like `price_cents` are ignored.
+- **Reservation** — per line: `SELECT … FROM product_keys WHERE offer_id = ? AND <sellable> ORDER BY id LIMIT qty
+  FOR UPDATE SKIP LOCKED`, then `status = 'reserved', reserved_until = now() + 15 min, order_item_id = ?`.
+  `SKIP LOCKED` means two buyers checking out the same offer at the same moment never wait for each other and never
+  get the same key; if fewer than `qty` keys come back, the whole transaction rolls back with
+  **409** `{offer_id, available}` (all-or-nothing, nothing half-reserved).
+- **Lazy expiry, no cron** — a key is sellable when `available`, or `reserved` with `reserved_until < now()`. So an
+  abandoned checkout's keys simply become sellable again after 15 minutes; a pending order older than 15 minutes is
+  reported as `expired` by the read queries.
+- **Payment** locks the order row (`SELECT … FOR UPDATE`), so two concurrent pays for one order run one after the
+  other. Already `paid` → returns the same order and keys (**a double click or retry never delivers keys twice**).
+  Otherwise it locks the keys the order still validly holds; if any were lost to expiry → order `expired`, its
+  remaining keys released, 409. Declined card → `failed`, keys released, 402. Success → keys `sold`, order `paid`.
+- **Key codes** are returned only for paid orders, and only to their owner (403 otherwise; 401 without a token).
+- **Card numbers** are never stored or logged; the response echoes the last 4 digits.
+
+Frontend: `/cart` (quantities, display-only subtotal) → `/checkout` (reserve; handles 409 with "only N left" and a
+one-click fix) → `/orders/:id` (countdown from the server's `expires_in_seconds`, card form with the test cards,
+then the delivered keys with copy buttons; failed/expired orders can put their items back in the cart) and `/orders`.
+These routes are behind `RequireAuth`; the cart survives the login redirect.
+
+Tests: `tests/Checkout/OrderFlowTest.php` — server prices (tampered price ignored), 409 without side effects,
+validation, pay + pay-again returns the same keys with no extra keys sold, decline releases keys and cannot be paid
+later, unknown card keeps the reservation, 401/403/404, an expired reservation taken by another buyer and the late
+payment refused, and `SKIP LOCKED` with a second DB connection holding row locks (no waiting, no shared key).
+
 ## Scope & shortcuts
 
 What was simplified, why, and how it would be done in production.
@@ -253,6 +295,9 @@ What was simplified, why, and how it would be done in production.
 | Search in PostgreSQL (`pg_trgm`) with a hand-tuned similarity threshold; no synonyms/abbreviations ("gta" does not find Grand Theft Auto), no accent folding, English titles only | One database, no extra service; tuned and tested on the seed catalog | Dedicated engine (Meilisearch/OpenSearch/Typesense) with synonyms, `unaccent`, per-language analyzers, popularity signals and ranking tuned on real query logs |
 | Offset pagination (`LIMIT/OFFSET`) with the total from `count(*) OVER ()` | Simple, page numbers in the URL, fine for ~100 products | Keyset (cursor) pagination on the sort key for large catalogs; cached or estimated totals |
 | Listing computes min price and stock per request (aggregate over offers and keys) | Always correct with lazy reservation expiry, cheap at this size | Denormalised `min_price_cents` / `stock` columns updated on key changes, or a search index (OpenSearch/Meilisearch) |
+| Simulated payment: only a card number, two magic numbers decide the outcome, synchronous | No payment provider in scope | PSP (Stripe/Adyen) with hosted card fields (card data never touches our server), PaymentIntent + webhook confirming payment, idempotency keys, refunds |
+| Expired orders are only *reported* as expired (status column stays `pending` until someone pays or reads it closed) | Lazy expiry was required; reads compute it with `created_at + 15 min` | Same lazy rule, plus a periodic cleanup job for analytics/reporting and emails ("your reservation expired") |
+| Order history without pagination; cart only in `localStorage` | Demo accounts have few orders; no server cart needed | Paginated history; server-side cart synced across devices |
 | JWT kept in `localStorage`, 1 h lifetime, no refresh token; logout only forgets the token | Simple to explain; the API has no cookies, so no CSRF handling is needed | Short-lived access token in memory + refresh token in an `httpOnly`, `Secure`, `SameSite` cookie with rotation; server-side revocation (token blocklist) on logout and password change |
 | No email verification, password reset or account deletion | Out of scope for a demo shop | Verification and reset links via a mail service (signed, expiring tokens), GDPR deletion/export |
 | Login throttling counters in the filesystem cache | One Render instance | Shared store (Redis) so the limit holds across instances; CAPTCHA after repeated failures |

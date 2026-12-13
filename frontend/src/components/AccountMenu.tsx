@@ -24,10 +24,11 @@ export function AccountMenu() {
 
   return (
     <div className="flex shrink-0 items-center gap-3">
-      <span className="flex items-center gap-2 font-semibold" title={email}>
+      <Link to="/orders" className="flex items-center gap-2 font-semibold hover:text-accent" title={email}>
         <UserIcon />
         <span className="hidden max-w-40 truncate lg:inline">{email}</span>
-      </span>
+        <span className="lg:hidden">{t('header.orders')}</span>
+      </Link>
       <button type="button" onClick={logout} className="text-sm text-muted hover:text-accent">
         {t('header.logout')}
       </button>

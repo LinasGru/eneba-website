@@ -43,7 +43,48 @@ export type Offer = {
   seller: { id: number; name: string; rating: number; sales_count: number }
 }
 
-export type ProductDetail = Omit<ProductListItem, 'offer_count'> & {
+/** "expired" is computed by the server for pending orders past their 15 minutes. */
+export type OrderStatus = 'pending' | 'paid' | 'failed' | 'expired'
+
+export type OrderItem = {
+  offer_id: number
+  slug: string
+  title: string
+  image_url: string
+  platform: string
+  region: string
+  seller_name: string
+  unit_price_cents: number
+  quantity: number
+  /** Key codes; empty until the order is paid. */
+  keys: string[]
+}
+
+export type Order = {
+  id: number
+  status: OrderStatus
+  total_cents: number
+  created_at: string
+  paid_at: string | null
+  /** Only while pending. */
+  expires_at: string | null
+  expires_in_seconds: number | null
+  items: OrderItem[]
+  card_last4?: string
+}
+
+export type OrderSummary = {
+  id: number
+  status: OrderStatus
+  total_cents: number
+  created_at: string
+  paid_at: string | null
+  key_count: number
+  line_count: number
+  first_title: string | null
+}
+
+export type ProductDetail =Omit<ProductListItem, 'offer_count'> & {
   description: string
   genre: string
   release_date: string | null

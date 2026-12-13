@@ -2,6 +2,7 @@
 
 namespace App\EventListener;
 
+use App\Exception\ApiException;
 use Symfony\Component\DependencyInjection\Attribute\Autowire;
 use Symfony\Component\EventDispatcher\Attribute\AsEventListener;
 use Symfony\Component\HttpFoundation\JsonResponse;
@@ -40,6 +41,10 @@ final class ApiExceptionListener
             'error' => $this->errorCode($status),
             'message' => $status < 500 || $this->debug ? $e->getMessage() : 'Internal server error',
         ];
+
+        if ($e instanceof ApiException) {
+            $body = ['error' => $e->error, 'message' => $e->getMessage()] + $e->extra;
+        }
 
         $validation = $e->getPrevious();
         if ($validation instanceof ValidationFailedException) {

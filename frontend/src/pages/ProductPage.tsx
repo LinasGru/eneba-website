@@ -1,11 +1,13 @@
 import { useQuery } from '@tanstack/react-query'
+import { useEffect, useState } from 'react'
 import { Link, useParams } from 'react-router'
 import { ErrorState } from '../components/ErrorState'
 import { ApiError } from '../lib/api'
 import { productQuery } from '../lib/catalog'
 import { discountPercent } from '../lib/format'
-import type { Offer } from '../lib/types'
+import type { Offer, ProductDetail } from '../lib/types'
 import { useI18n } from '../lib/useI18n'
+import { MAX_QUANTITY, useCartStore } from '../stores/cartStore'
 
 /** /product/:slug — cover + details, best price box, and every seller's offer (cheapest first). */
 export function ProductPage() {
@@ -94,7 +96,7 @@ export function ProductPage() {
                 )}
                 <p className="text-4xl font-extrabold">{money(best.price_cents)}</p>
               </div>
-              <AddToCartButton offer={best} big />
+              <AddToCartButton product={p} offer={best} big />
               <ul className="space-y-1 text-sm text-muted">
                 <li>✓ {t('product.instant')}</li>
                 <li>✓ {t('product.sellerStock', { n: best.in_stock })}</li>
@@ -123,7 +125,7 @@ export function ProductPage() {
                 {o.in_stock > 0 ? t('product.inStock', { n: o.in_stock }) : t('product.outOfStock')}
               </p>
               <p className="w-28 text-right text-2xl font-extrabold">{money(o.price_cents)}</p>
-              <AddToCartButton offer={o} />
+              <AddToCartButton product={p} offer={o} />
             </li>
           ))}
         </ul>
@@ -132,18 +134,53 @@ export function ProductPage() {
   )
 }
 
-/** Placeholder until the cart exists (F8): the button is rendered but disabled. */
-function AddToCartButton({ offer, big = false }: { offer: Offer; big?: boolean }) {
+/** Adds one key of this offer to the cart; shows "Added ✓" briefly, or a link to the full cart. */
+function AddToCartButton({ product, offer, big = false }: { product: ProductDetail; offer: Offer; big?: boolean }) {
   const { t, money } = useI18n()
+  const add = useCartStore((s) => s.add)
+  const inCart = useCartStore((s) => s.lines.find((l) => l.offerId === offer.id)?.quantity ?? 0)
+  const [state, setState] = useState<'idle' | 'added' | 'full'>('idle')
+
+  useEffect(() => {
+    if (state === 'idle') return
+    const timer = setTimeout(() => setState('idle'), 2000)
+    return () => clearTimeout(timer)
+  }, [state])
+
+  // Cannot add more than the seller has (or than the per-offer limit).
+  const limitReached = inCart >= Math.min(offer.in_stock, MAX_QUANTITY)
+
+  const onClick = () => {
+    const ok = add({
+      offerId: offer.id,
+      slug: product.slug,
+      title: product.title,
+      imageUrl: product.image_url,
+      platform: product.platform,
+      region: product.region,
+      sellerName: offer.seller.name,
+      priceCents: offer.price_cents,
+    })
+    setState(ok ? 'added' : 'full')
+  }
+
   return (
-    <button
-      type="button"
-      disabled
-      title={t('product.cartSoon')}
-      className={`btn-primary ${big ? 'w-full py-4 text-lg' : 'px-5 py-2.5 text-sm'}`}
-      aria-label={t('product.addToCartLabel', { seller: offer.seller.name, price: money(offer.price_cents) })}
-    >
-      {t('product.addToCart')}
-    </button>
+    <div className={big ? 'space-y-2' : 'flex flex-col items-end gap-1'}>
+      <button
+        type="button"
+        onClick={onClick}
+        disabled={offer.in_stock === 0 || limitReached}
+        className={`btn-primary ${big ? 'w-full py-4 text-lg' : 'px-5 py-2.5 text-sm'}`}
+        aria-label={t('product.addToCartLabel', { seller: offer.seller.name, price: money(offer.price_cents) })}
+      >
+        {state === 'added' ? t('cart.added') : t('product.addToCart')}
+      </button>
+      {state === 'full' && <p role="status" className="text-sm text-danger">{t('cart.full')}</p>}
+      {inCart > 0 && (
+        <Link to="/cart" className="text-sm font-semibold text-accent hover:underline">
+          {t('cart.inCart', { n: inCart })}
+        </Link>
+      )}
+    </div>
   )
 }

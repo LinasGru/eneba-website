@@ -1,6 +1,7 @@
 import { Link, Outlet, useLocation } from 'react-router'
 import { useI18n } from '../lib/useI18n'
 import { AccountMenu } from './AccountMenu'
+import { CartLink } from './CartLink'
 import { CategoriesMenu } from './CategoriesMenu'
 import { LanguageSelect } from './LanguageSelect'
 import { SearchBox } from './SearchBox'
@@ -33,6 +34,8 @@ export function Layout() {
             <LanguageSelect />
 
             <AccountMenu />
+
+            <CartLink />
           </div>
         </div>
 
