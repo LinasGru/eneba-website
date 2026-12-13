@@ -1,0 +1,18 @@
+# Secrets — never commit (see README "Secrets")
+# (root .env is written by `neon deploy`; backend/.env holds committed placeholders only)
+/.env
+.env.local
+.env.*.local
+*.pem
+
+# Dependencies / build output
+node_modules/
+vendor/
+dist/
+
+# OS / editor
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/
+.neon

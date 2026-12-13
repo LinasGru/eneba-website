@@ -1,0 +1,10 @@
+nelmio_cors:
+    defaults:
+        origin_regex: true
+        allow_origin: ['%env(CORS_ALLOW_ORIGIN)%']
+        allow_methods: ['GET', 'POST', 'OPTIONS']
+        allow_headers: ['Content-Type', 'Authorization']
+        max_age: 3600
+    paths:
+        # Only the API is cross-origin; CORS_ALLOW_ORIGIN is a regex of the frontend origin.
+        '^/api/': null

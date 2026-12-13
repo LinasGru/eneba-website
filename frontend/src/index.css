@@ -1,0 +1,25 @@
+@import "tailwindcss";
+
+/* Design tokens: dark purple marketplace look. Used as bg-surface, text-accent, etc. */
+@theme {
+  --color-page: #12082b;
+  --color-surface: #1e1046;
+  --color-surface-2: #2a185e;
+  --color-border: #3b2778;
+  --color-accent: #ffd23f;
+  --color-accent-ink: #1a0f00;
+  --color-muted: #b7abd9;
+  --color-success: #3ddc97;
+  --color-danger: #ff5d73;
+}
+
+html,
+body,
+#root {
+  min-height: 100%;
+}
+
+body {
+  @apply bg-page text-white antialiased;
+  font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+}
