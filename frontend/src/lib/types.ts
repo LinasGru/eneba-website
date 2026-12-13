@@ -24,6 +24,11 @@ export type ProductPage = {
   page_size: number
 }
 
+export type SuggestResponse = {
+  query: string
+  items: ProductListItem[]
+}
+
 export type FilterOptions = {
   platforms: string[]
   regions: string[]

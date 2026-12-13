@@ -148,10 +148,13 @@ Browser ──► Vercel (static SPA, frontend/) ──fetch──► Render (Do
 | GET    | `/api/products/filters` | — | `{platforms, regions, types, price: {min, max}}` for the filter sidebar |
 | GET    | `/api/products/{slug}` | — | Product + all offers (cheapest in-stock first) with seller and `in_stock`; 404 if unknown |
 
+| GET    | `/api/search/suggest?q=` | — | `{query, items}`: top 6 matches for autocomplete; `[]` under 2 characters; `Cache-Control: public, max-age=30` |
+
 `/api/products` query parameters (all optional, invalid values → 422 with `violations`):
 
 | Param | Example | Meaning |
 |-------|---------|---------|
+| `q` | `q=wicher` | text search (max 100 chars), typo-tolerant, see **Search** below |
 | `platform`, `region`, `type` | `platform=Steam,Xbox` | comma-separated list, OR within a param, AND across params |
 | `min_price`, `max_price` | `min_price=1000` | EUR **cents**, applied to the cheapest in-stock offer |
 | `sort` | `price_asc` | `relevance` (default; most in-stock offers), `price_asc`, `price_desc`, `discount`, `newest` |
@@ -161,6 +164,31 @@ Price and stock in listings come from one SQL statement (`ProductSearchRepositor
 at least one sellable key. Out-of-stock products are still listed, always after in-stock ones.
 
 All errors are JSON: `{"error": "not_found", "message": "..."}` (see `ApiExceptionListener`).
+
+## Search
+
+Implemented in PostgreSQL with `pg_trgm` (`ProductSearchRepository`), used by both the search page and autocomplete.
+
+**Matching** — a product matches when either holds:
+- `title ILIKE '%q%'`: partial names ("cyber" → Cyberpunk 2077). LIKE wildcards in `q` are escaped, so `%` matches literally.
+- `q <% title` (only for queries of 3+ characters): trigram **word similarity** ≥ 0.45 — typo tolerance
+  ("wicher" → The Witcher 3, "eldn ring" → Elden Ring, "hollow night" → Hollow Knight). Uses the GIN trigram index.
+  The threshold is set with `SET LOCAL` inside the query's transaction, so it never leaks to other requests
+  on Neon's pooled connections. 0.45 was tuned on the catalog: real typos score ≥ 0.55, false hits
+  ("witcher" → "Switch Online", "hades" → "Halo") ≤ 0.375.
+
+**Ranking** (`sort=relevance` with a query), best first:
+1. match tier: title starts with `q` › a word starts with `q` › `q` anywhere › fuzzy only
+2. in stock before out of stock
+3. `word_similarity(q, title)` — how well `q` matches the best part of the title
+4. `similarity(q, title)` — whole-title closeness, so base games rank above their longer-named DLC
+5. number of in-stock offers
+
+**Autocomplete** (`SearchBox.tsx`): input → 250 ms debounce → `GET /api/search/suggest` through TanStack Query.
+Every query string is its own cache entry, so a slow response for an earlier keystroke cannot overwrite newer
+results. ARIA combobox: ↑/↓ to move, Enter opens the highlighted product (or `/search?q=` when none is
+highlighted), Esc or a click outside closes. The matched part of each title is highlighted.
+`/search?q=` reuses the store page (filters, sort, pagination) with "Best match" as the default sort.
 
 ## Scope & shortcuts
 
@@ -176,6 +204,7 @@ What was simplified, why, and how it would be done in production.
 | `app:seed` wipes catalog and orders (`--force` required in prod) | Reproducible demo data, same in every environment | Catalog managed through an admin/import pipeline; never truncate production data |
 | Key codes stored in plain text | Demo keys have no value | Encrypt codes at rest (e.g. libsodium with a KMS-held key), decrypt only for the buyer of a paid order |
 | UI translated (English / Lithuanian) with a typed dictionary (`lib/i18n.ts`); product titles, descriptions and API error messages stay English | ~100 UI strings; no i18n library needed, TypeScript checks both languages have every key | i18next/FormatJS with ICU plurals, translated catalog fields (`product_translations`), `Accept-Language` on the API, localized URLs |
+| Search in PostgreSQL (`pg_trgm`) with a hand-tuned similarity threshold; no synonyms/abbreviations ("gta" does not find Grand Theft Auto), no accent folding, English titles only | One database, no extra service; tuned and tested on the seed catalog | Dedicated engine (Meilisearch/OpenSearch/Typesense) with synonyms, `unaccent`, per-language analyzers, popularity signals and ranking tuned on real query logs |
 | Offset pagination (`LIMIT/OFFSET`) with the total from `count(*) OVER ()` | Simple, page numbers in the URL, fine for ~100 products | Keyset (cursor) pagination on the sort key for large catalogs; cached or estimated totals |
 | Listing computes min price and stock per request (aggregate over offers and keys) | Always correct with lazy reservation expiry, cheap at this size | Denormalised `min_price_cents` / `stock` columns updated on key changes, or a search index (OpenSearch/Meilisearch) |
 | Tests share one seeded Neon `test` branch (no per-test isolation) | No local Postgres; tests are few | Per-run DB (Neon branch per CI run or Testcontainers) and transaction rollback per test |

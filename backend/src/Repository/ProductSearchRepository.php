@@ -44,18 +44,78 @@ final class ProductSearchRepository
         'discount' => '(p.msrp_cents - pr.min_price_cents)::float / p.msrp_cents DESC NULLS LAST, p.id',
     ];
 
+    /**
+     * Minimum word_similarity for a fuzzy (typo) match, tuned on the seed catalog:
+     * real typos/partials score >= 0.55 ("wicher" -> Witcher 0.556, "eldn ring" 0.615, "cyberpnk" 0.667),
+     * noise scores <= 0.375 ("witcher" -> "Switch Online", "hades" -> "Halo"). pg_trgm's default 0.6 is too strict.
+     */
+    private const FUZZY_THRESHOLD = 0.45;
+
+    /** Fuzzy matching only from this many characters (trigrams of 1–2 letters match almost anything). */
+    private const FUZZY_MIN_LENGTH = 3;
+
+    /**
+     * Search relevance, best first:
+     *  1. match tier: title starts with q (3) > a word starts with q (2) > q anywhere (1) > fuzzy only (0)
+     *  2. in stock before out of stock
+     *  3. word_similarity: how well q matches the best part of the title (typo tolerance)
+     *  4. similarity: whole-title closeness, so "Hades" beats "Hades II Deluxe Bundle"
+     *  5. more offers first
+     */
+    private const RELEVANCE_ORDER = <<<'SQL'
+        CASE WHEN p.title ILIKE :q_prefix THEN 3
+             WHEN p.title ILIKE :q_word_prefix THEN 2
+             WHEN p.title ILIKE :q_like THEN 1
+             ELSE 0 END DESC,
+        (pr.min_price_cents IS NULL),
+        word_similarity(:q, p.title) DESC,
+        similarity(:q, p.title) DESC,
+        pr.offer_count DESC NULLS LAST,
+        p.id
+        SQL;
+
     public function __construct(private readonly Connection $db)
     {
     }
 
+    /** Trim, collapse whitespace, cap at 100 chars. Returns '' for "no text query". */
+    public static function normalizeQuery(?string $q): string
+    {
+        $q = trim((string) preg_replace('/\s+/u', ' ', (string) $q));
+
+        return mb_substr($q, 0, 100);
+    }
+
+    /** Escape LIKE wildcards so a user's "%" or "_" is matched literally. */
+    private static function escapeLike(string $value): string
+    {
+        return addcslashes($value, '\\%_');
+    }
+
     /**
+     * Listing + search. With a text query, results are restricted to matching titles and,
+     * for sort=relevance, ordered by RELEVANCE_ORDER.
+     *
      * @return array{items: list<array<string, mixed>>, total: int, page: int, pages: int, page_size: int}
      */
-    public function search(ProductListQuery $query): array
+    public function search(ProductListQuery $query, int $pageSize = ProductListQuery::PAGE_SIZE): array
     {
         $where = [];
         $params = [];
         $types = [];
+
+        $q = self::normalizeQuery($query->q);
+        if ($q !== '') {
+            $escaped = self::escapeLike($q);
+            $params['q'] = $q;
+            $params['q_like'] = '%'.$escaped.'%';
+            $params['q_prefix'] = $escaped.'%';
+            $params['q_word_prefix'] = '% '.$escaped.'%';
+            // "<%" = word_similarity(q, title) >= pg_trgm.word_similarity_threshold, and it can use the GIN index.
+            $where[] = mb_strlen($q) >= self::FUZZY_MIN_LENGTH
+                ? '(p.title ILIKE :q_like OR :q <% p.title)'
+                : 'p.title ILIKE :q_like';
+        }
 
         foreach (['platform', 'region', 'type'] as $field) {
             $values = ProductListQuery::csv($query->{$field});
@@ -74,9 +134,12 @@ final class ProductSearchRepository
             $params['max_price'] = $query->max_price;
         }
 
-        $pageSize = ProductListQuery::PAGE_SIZE;
         $params['limit'] = $pageSize;
         $params['offset'] = ($query->page - 1) * $pageSize;
+
+        $orderBy = $q !== '' && $query->sort === 'relevance'
+            ? self::RELEVANCE_ORDER
+            : '(pr.min_price_cents IS NULL), '.self::ORDER_BY[$query->sort];
 
         $sql = 'WITH '.sprintf(self::PRICES_CTE, self::SELLABLE_KEY).'
             SELECT p.id, p.slug, p.title, p.image_url, p.platform, p.region, p.type, p.msrp_cents,
@@ -85,13 +148,19 @@ final class ProductSearchRepository
             FROM products p
             LEFT JOIN prices pr ON pr.product_id = p.id
             '.($where ? 'WHERE '.implode(' AND ', $where) : '').'
-            ORDER BY (pr.min_price_cents IS NULL), '.self::ORDER_BY[$query->sort].'
+            ORDER BY '.$orderBy.'
             LIMIT :limit OFFSET :offset';
 
-        $rows = $this->db->fetchAllAssociative($sql, $params, $types);
+        // SET LOCAL only lives until the end of this transaction, so it never leaks to other
+        // requests sharing the pooled connection (Neon uses PgBouncer in transaction mode).
+        [$rows, $total] = $this->db->transactional(function (Connection $db) use ($sql, $where, $params, $types): array {
+            $db->executeStatement('SET LOCAL pg_trgm.word_similarity_threshold = '.self::FUZZY_THRESHOLD);
+            $rows = $db->fetchAllAssociative($sql, $params, $types);
+            // count(*) OVER () gives the total without a second query; empty page -> count it separately.
+            $total = $rows ? (int) $rows[0]['total'] : $this->countOnly($db, $where, $params, $types);
 
-        // count(*) OVER () gives the total without a second query; empty page -> count it separately.
-        $total = $rows ? (int) $rows[0]['total'] : $this->countOnly($where, $params, $types);
+            return [$rows, $total];
+        });
 
         return [
             'items' => array_map($this->listItem(...), $rows),
@@ -172,11 +241,10 @@ final class ProductSearchRepository
         ];
     }
 
-    private function countOnly(array $where, array $params, array $types): int
+    private function countOnly(Connection $db, array $where, array $params, array $types): int
     {
-        unset($params['limit'], $params['offset']);
-
-        return (int) $this->db->fetchOne(
+        // DBAL binds only the named parameters that appear in the SQL; extra ones (:limit, :q_prefix) are ignored.
+        return (int) $db->fetchOne(
             'WITH '.sprintf(self::PRICES_CTE, self::SELLABLE_KEY).'
              SELECT count(*) FROM products p LEFT JOIN prices pr ON pr.product_id = p.id
              '.($where ? 'WHERE '.implode(' AND ', $where) : ''),

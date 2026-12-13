@@ -2,15 +2,7 @@ import { Link, Outlet, useLocation } from 'react-router'
 import { useI18n } from '../lib/useI18n'
 import { CategoriesMenu } from './CategoriesMenu'
 import { LanguageSelect } from './LanguageSelect'
-
-function SearchIcon() {
-  return (
-    <svg viewBox="0 0 24 24" aria-hidden="true" className="size-6 shrink-0" fill="none" stroke="currentColor" strokeWidth="2">
-      <circle cx="11" cy="11" r="7" />
-      <path d="m20 20-4-4" strokeLinecap="round" />
-    </svg>
-  )
-}
+import { SearchBox } from './SearchBox'
 
 export function Layout() {
   const { pathname, search } = useLocation()
@@ -36,16 +28,7 @@ export function Layout() {
               key<span className="text-accent">bay</span>
             </span>
 
-            {/* Header search: wired to autocomplete in F5 (Search). */}
-            <label className="flex h-12 flex-1 items-center gap-3 border border-white/80 px-4 text-white/70">
-              <SearchIcon />
-              <input
-                type="search"
-                disabled
-                placeholder={t('header.search')}
-                className="w-full bg-transparent text-lg font-semibold placeholder:text-white/60 focus:outline-none disabled:cursor-not-allowed"
-              />
-            </label>
+            <SearchBox />
 
             <LanguageSelect />
           </div>

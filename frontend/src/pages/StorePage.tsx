@@ -12,11 +12,13 @@ import { useI18n } from '../lib/useI18n'
 const SORTS = ['relevance', 'price_asc', 'price_desc', 'discount', 'newest'] as const
 
 /**
- * /store — heading, filter sidebar, active-filter chips, results count, sort, grid, pagination.
+ * /store and /search — heading, filter sidebar, active-filter chips, results count, sort, grid, pagination.
  * All state lives in the URL query string, so links, refresh and back/forward all work.
+ * In search mode the text query (?q=) is part of the listing and survives "Clear all".
  */
-export function StorePage() {
+export function StorePage({ mode = 'store' }: { mode?: 'store' | 'search' }) {
   const [params, setParams] = useSearchParams()
+  const q = mode === 'search' ? (params.get('q') ?? '').trim() : ''
   const { t, money, typeLabel, regionLabel } = useI18n()
   const products = useQuery(productsQuery(listParams(params)))
   const filters = useQuery(filtersQuery())
@@ -34,7 +36,7 @@ export function StorePage() {
     })
   }
 
-  const clearAll = () => setParams(new URLSearchParams())
+  const clearAll = () => setParams(q ? new URLSearchParams({ q }) : new URLSearchParams())
 
   const goToPage = (page: number) => {
     update({ page: page > 1 ? String(page) : null })
@@ -64,7 +66,7 @@ export function StorePage() {
 
   const types = csvValues(params.get('type'))
   const headingKey = `store.heading.${types.length === 1 ? types[0] : 'all'}`
-  const heading = hasKey(headingKey) ? t(headingKey) : t('store.heading.all')
+  const heading = q ? t('search.heading', { q }) : hasKey(headingKey) ? t(headingKey) : t('store.heading.all')
   const data = products.data
 
   return (
@@ -118,7 +120,7 @@ export function StorePage() {
               >
                 {SORTS.map((s) => (
                   <option key={s} value={s}>
-                    {t(`sort.${s}`)}
+                    {s === 'relevance' && q ? t('sort.relevanceSearch') : t(`sort.${s}`)}
                   </option>
                 ))}
               </select>
@@ -137,10 +139,12 @@ export function StorePage() {
 
           {data && data.items.length === 0 && (
             <div className="bg-surface p-10 text-center">
-              <p className="text-lg font-bold">{t('store.noResults')}</p>
-              <button type="button" className="btn-outline mt-4" onClick={clearAll}>
-                {t('store.clearAllFilters')}
-              </button>
+              <p className="text-lg font-bold">{q && chips.length === 0 ? t('search.noResults', { q }) : t('store.noResults')}</p>
+              {chips.length > 0 && (
+                <button type="button" className="btn-outline mt-4" onClick={clearAll}>
+                  {t('store.clearAllFilters')}
+                </button>
+              )}
             </div>
           )}
 

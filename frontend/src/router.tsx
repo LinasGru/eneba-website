@@ -19,6 +19,7 @@ export const router = createBrowserRouter([
         children: [
           { path: '/', element: <HomePage /> },
           { path: '/store', element: <StorePage /> },
+          { path: '/search', element: <StorePage mode="search" /> },
           { path: '/product/:slug', element: <ProductPage /> },
           { path: '*', element: <NotFoundPage /> },
         ],

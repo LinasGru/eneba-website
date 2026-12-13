@@ -1,6 +1,6 @@
 import { keepPreviousData, queryOptions } from '@tanstack/react-query'
 import { api } from './api'
-import type { FilterOptions, ProductDetail, ProductPage } from './types'
+import type { FilterOptions, ProductDetail, ProductPage, SuggestResponse } from './types'
 
 /**
  * TanStack Query definitions for the catalog. The query string from the URL is passed through
@@ -32,6 +32,19 @@ export const filtersQuery = () =>
     queryKey: ['product-filters'],
     queryFn: ({ signal }) => api<FilterOptions>('/api/products/filters', { signal }),
     staleTime: 10 * 60_000,
+  })
+
+/**
+ * Autocomplete. Each query string is its own cache entry, so a slow response for an old query
+ * can never overwrite the results for what the user has typed since.
+ */
+export const suggestQuery = (q: string) =>
+  queryOptions({
+    queryKey: ['suggest', q],
+    queryFn: ({ signal }) => api<SuggestResponse>(`/api/search/suggest?q=${encodeURIComponent(q)}`, { signal }),
+    enabled: q.length >= 2,
+    staleTime: 60_000,
+    placeholderData: keepPreviousData, // keep the dropdown stable while the next query loads
   })
 
 export const productQuery = (slug: string) =>
