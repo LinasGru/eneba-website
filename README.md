@@ -136,6 +136,21 @@ Browser ──► Vercel (static SPA, frontend/) ──fetch──► Render (Do
 |--------|---------------|------|------------------------------------------|
 | GET    | `/`           | —    | `{name, health}` index of the API         |
 | GET    | `/api/health` | —    | `{status, db}`; 503 if the DB is down     |
+| GET    | `/api/products` | — | Catalog page: `{items, total, page, pages, page_size}` (24 per page) |
+| GET    | `/api/products/filters` | — | `{platforms, regions, types, price: {min, max}}` for the filter sidebar |
+| GET    | `/api/products/{slug}` | — | Product + all offers (cheapest in-stock first) with seller and `in_stock`; 404 if unknown |
+
+`/api/products` query parameters (all optional, invalid values → 422 with `violations`):
+
+| Param | Example | Meaning |
+|-------|---------|---------|
+| `platform`, `region`, `type` | `platform=Steam,Xbox` | comma-separated list, OR within a param, AND across params |
+| `min_price`, `max_price` | `min_price=1000` | EUR **cents**, applied to the cheapest in-stock offer |
+| `sort` | `price_asc` | `relevance` (default; most in-stock offers), `price_asc`, `price_desc`, `discount`, `newest` |
+| `page` | `2` | 1–1000 |
+
+Price and stock in listings come from one SQL statement (`ProductSearchRepository`): the cheapest offer that has
+at least one sellable key. Out-of-stock products are still listed, always after in-stock ones.
 
 All errors are JSON: `{"error": "not_found", "message": "..."}` (see `ApiExceptionListener`).
 
@@ -152,4 +167,6 @@ What was simplified, why, and how it would be done in production.
 | Demo data: fake key codes, fictional sellers, placeholder cover images from placehold.co | No real inventory or licensed artwork | Keys imported from suppliers (encrypted at rest), seller onboarding, images in object storage + CDN |
 | `app:seed` wipes catalog and orders (`--force` required in prod) | Reproducible demo data, same in every environment | Catalog managed through an admin/import pipeline; never truncate production data |
 | Key codes stored in plain text | Demo keys have no value | Encrypt codes at rest (e.g. libsodium with a KMS-held key), decrypt only for the buyer of a paid order |
+| Offset pagination (`LIMIT/OFFSET`) with the total from `count(*) OVER ()` | Simple, page numbers in the URL, fine for ~100 products | Keyset (cursor) pagination on the sort key for large catalogs; cached or estimated totals |
+| Listing computes min price and stock per request (aggregate over offers and keys) | Always correct with lazy reservation expiry, cheap at this size | Denormalised `min_price_cents` / `stock` columns updated on key changes, or a search index (OpenSearch/Meilisearch) |
 | Tests share one seeded Neon `test` branch (no per-test isolation) | No local Postgres; tests are few | Per-run DB (Neon branch per CI run or Testcontainers) and transaction rollback per test |

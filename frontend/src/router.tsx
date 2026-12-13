@@ -2,9 +2,11 @@ import { createBrowserRouter } from 'react-router'
 import { Layout } from './components/Layout'
 import { HomePage } from './pages/HomePage'
 import { NotFoundPage } from './pages/NotFoundPage'
+import { ProductPage } from './pages/ProductPage'
 import { RouteErrorPage } from './pages/RouteErrorPage'
+import { StorePage } from './pages/StorePage'
 
-// Routes are added feature by feature (store, product, search, cart, checkout, orders, auth).
+// Routes are added feature by feature (search, cart, checkout, orders, auth still to come).
 export const router = createBrowserRouter([
   {
     element: <Layout />,
@@ -16,6 +18,8 @@ export const router = createBrowserRouter([
         errorElement: <RouteErrorPage />,
         children: [
           { path: '/', element: <HomePage /> },
+          { path: '/store', element: <StorePage /> },
+          { path: '/product/:slug', element: <ProductPage /> },
           { path: '*', element: <NotFoundPage /> },
         ],
       },
