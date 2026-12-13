@@ -47,8 +47,21 @@ composer install
 #   $env:OPENSSL_CONF = "<php dir>\extras\ssl\openssl.cnf"
 php bin/console lexik:jwt:generate-keypair
 
+php bin/console doctrine:migrations:migrate -n   # schema (Neon dev branch)
+php bin/console app:seed                         # demo catalog; wipes catalog + orders, keeps users
+
 php -S 127.0.0.1:8000 -t public
 curl http://127.0.0.1:8000/api/health   # {"status":"ok","db":"ok"}
+```
+
+### Tests
+
+PHPUnit runs against the Neon `test` branch (`backend/.env.test.local`), migrated and seeded once:
+
+```bash
+php bin/console doctrine:migrations:migrate -n --env=test
+php bin/console app:seed --env=test
+php bin/phpunit
 ```
 
 ### Frontend
@@ -60,6 +73,27 @@ cp .env.example .env.local   # VITE_API_URL=http://127.0.0.1:8000
 npm run dev                  # http://localhost:5173
 npm run build && npm run lint
 ```
+
+## Data model
+
+```
+users ──< orders ──< order_items >── offers >── products
+                          │             │
+                          └──< product_keys (status: available | reserved | sold,
+                                             reserved_until, order_item_id)
+sellers ──< offers                     banners, home_blocks (homepage content)
+```
+
+- Money is integer **EUR cents** everywhere (`price_cents`, `msrp_cents`, `total_cents`, `unit_price_cents`).
+- Stock is not a counter: it is the number of an offer's keys that are `available`, or `reserved` with
+  `reserved_until < now()` (expired reservations are released lazily, no cron).
+- Timestamps are `timestamptz`, so `reserved_until < now()` is unambiguous.
+- `products_title_trgm`: `GIN (title gin_trgm_ops)` from `pg_trgm`, used by search (similarity, `<%`, `ILIKE`).
+  Written by hand in the first migration; `Product` declares it by name so later schema diffs keep it.
+- `CHECK` constraints enforce statuses, positive prices/quantities and rating 0–5 in the database itself.
+- `app:seed` is deterministic (`mt_srand(42)`): 8 sellers, 72 products (games on several platforms,
+  gift cards, subscriptions, DLC), ~190 offers, ~950 keys (17 offers deliberately out of stock),
+  3 banners, 3 homepage blocks.
 
 ## Secrets
 
@@ -115,3 +149,7 @@ What was simplified, why, and how it would be done in production.
 | Migrations run in the container entrypoint on every start | One instance, no release pipeline on the free tier | A separate release/pre-deploy step (Render pre-deploy command, CI job) so N instances don't race and a failed migration blocks the release |
 | Apache + mod_php in one container | Simplest Dockerfile to explain | nginx/Caddy + php-fpm or FrankenPHP worker mode, tuned process counts |
 | Render free tier sleeps after ~15 min idle (first request ~30–60 s) | Free hosting | Paid always-on instance, or keep-warm pings |
+| Demo data: fake key codes, fictional sellers, placeholder cover images from placehold.co | No real inventory or licensed artwork | Keys imported from suppliers (encrypted at rest), seller onboarding, images in object storage + CDN |
+| `app:seed` wipes catalog and orders (`--force` required in prod) | Reproducible demo data, same in every environment | Catalog managed through an admin/import pipeline; never truncate production data |
+| Key codes stored in plain text | Demo keys have no value | Encrypt codes at rest (e.g. libsodium with a KMS-held key), decrypt only for the buyer of a paid order |
+| Tests share one seeded Neon `test` branch (no per-test isolation) | No local Postgres; tests are few | Per-run DB (Neon branch per CI run or Testcontainers) and transaction rollback per test |
