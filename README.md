@@ -80,6 +80,7 @@ npm install
 cp .env.example .env.local   # VITE_API_URL=http://127.0.0.1:8000
 npm run dev                  # http://localhost:5173
 npm run build && npm run lint
+npm test                     # Vitest + Testing Library (jsdom)
 ```
 
 ## Data model
@@ -147,8 +148,11 @@ Browser ──► Vercel (static SPA, frontend/) ──fetch──► Render (Do
 | GET    | `/api/products` | — | Catalog page: `{items, total, page, pages, page_size}` (24 per page) |
 | GET    | `/api/products/filters` | — | `{platforms, regions, types, price: {min, max}}` for the filter sidebar |
 | GET    | `/api/products/{slug}` | — | Product + all offers (cheapest in-stock first) with seller and `in_stock`; 404 if unknown |
-
 | GET    | `/api/search/suggest?q=` | — | `{query, items}`: top 6 matches for autocomplete; `[]` under 2 characters; `Cache-Control: public, max-age=30` |
+| GET    | `/api/home` | — | Active homepage blocks in order: `[{id, type, title, source_url}]` |
+| GET    | `/api/blocks/banners` | — | `{items: [{id, title, subtitle, image_url, cta_url}], more_url: null}` |
+| GET    | `/api/blocks/bestsellers` | — | `{items, more_url}`: 12 in-stock products by units sold in paid orders (fallback: seller sales) |
+| GET    | `/api/blocks/deals` | — | `{items, more_url}`: 12 in-stock products with the biggest discount vs MSRP |
 
 `/api/products` query parameters (all optional, invalid values → 422 with `violations`):
 
@@ -190,6 +194,23 @@ results. ARIA combobox: ↑/↓ to move, Enter opens the highlighted product (or
 highlighted), Esc or a click outside closes. The matched part of each title is highlighted.
 `/search?q=` reuses the store page (filters, sort, pagination) with "Best match" as the default sort.
 
+## Homepage (server-driven)
+
+The frontend has **no homepage content**. `GET /api/home` returns which blocks to show, in which order, and
+where each block's data lives (`source_url`); the rows come from the `home_blocks` and `banners` tables, so
+reordering, hiding or renaming a section is a database change, not a deploy.
+
+`HomePage.tsx` maps `type → component` (`banner → BannerCarousel`, `bestsellers`/`deals → ProductRail`) and
+renders the list with `HomeBlocks.tsx`:
+- every block fetches its own `source_url` and has its own loading skeleton and error/retry state, so a slow or
+  failing endpoint affects only that section;
+- every block is wrapped in `BlockErrorBoundary` (a small class component), so a render crash shows a
+  fallback with Retry for that block while the rest of the page keeps working;
+- unknown types are skipped, so an older frontend survives a new block type added in the database.
+
+Covered by `HomeBlocks.test.tsx` (order, unknown types, crash isolation + retry) and `tests/Home/HomeApiTest.php`
+(order/active from the DB, every `source_url` works, in-stock only, deals sorted, paid orders drive bestsellers).
+
 ## Scope & shortcuts
 
 What was simplified, why, and how it would be done in production.
@@ -199,6 +220,7 @@ What was simplified, why, and how it would be done in production.
 | Local dev server is `php -S`, not the Symfony CLI or Docker | Fewer installs on the dev machine | Same Docker image locally as in prod (docker compose) |
 | Migrations run in the container entrypoint on every start | One instance, no release pipeline on the free tier | A separate release/pre-deploy step (Render pre-deploy command, CI job) so N instances don't race and a failed migration blocks the release |
 | Apache + mod_php in one container | Simplest Dockerfile to explain | nginx/Caddy + php-fpm or FrankenPHP worker mode, tuned process counts |
+| Homepage blocks are edited in the database (no admin UI); block responses are cached 60 s (`Cache-Control`) | Content is seeded; caching keeps the cold Render instance from doing the same aggregate work per visitor | Admin/CMS screen for blocks and banners with preview and scheduling; CDN or Redis cache invalidated on edit; bestsellers from a nightly/materialised sales aggregate |
 | Render free tier sleeps after ~15 min idle (first request ~30–60 s) | Free hosting | Paid always-on instance, or keep-warm pings |
 | Demo data: fake key codes, fictional sellers, placeholder cover images from placehold.co | No real inventory or licensed artwork | Keys imported from suppliers (encrypted at rest), seller onboarding, images in object storage + CDN |
 | `app:seed` wipes catalog and orders (`--force` required in prod) | Reproducible demo data, same in every environment | Catalog managed through an admin/import pipeline; never truncate production data |

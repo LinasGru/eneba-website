@@ -185,6 +185,67 @@ final class ProductSearchRepository
         ];
     }
 
+    /**
+     * Homepage "Bestsellers": in-stock products ranked by units sold in PAID orders.
+     * Products nobody has bought yet are ordered by their best seller's lifetime sales_count,
+     * so the block is meaningful from day one.
+     *
+     * @return list<array<string, mixed>>
+     */
+    public function bestsellers(int $limit): array
+    {
+        return $this->blockQuery(
+            'LEFT JOIN (
+                 SELECT o.product_id, sum(oi.quantity) AS units
+                 FROM order_items oi
+                 JOIN orders ord ON ord.id = oi.order_id AND ord.status = \'paid\'
+                 JOIN offers o ON o.id = oi.offer_id
+                 GROUP BY o.product_id
+             ) sold ON sold.product_id = p.id
+             LEFT JOIN LATERAL (
+                 SELECT max(s.sales_count) AS seller_sales
+                 FROM offers o JOIN sellers s ON s.id = o.seller_id
+                 WHERE o.product_id = p.id
+             ) fame ON true',
+            'COALESCE(sold.units, 0) DESC, fame.seller_sales DESC NULLS LAST, p.id',
+            $limit,
+        );
+    }
+
+    /**
+     * Homepage "Deals": in-stock products with the biggest discount of the cheapest offer vs MSRP.
+     *
+     * @return list<array<string, mixed>>
+     */
+    public function deals(int $limit): array
+    {
+        return $this->blockQuery(
+            '',
+            '(p.msrp_cents - pr.min_price_cents)::float / p.msrp_cents DESC, p.id',
+            $limit,
+            'pr.min_price_cents < p.msrp_cents',
+        );
+    }
+
+    /** Shared shape for homepage product blocks: only in-stock products, list-item JSON shape. */
+    private function blockQuery(string $joins, string $orderBy, int $limit, string $extraWhere = 'true'): array
+    {
+        $rows = $this->db->fetchAllAssociative(
+            'WITH '.sprintf(self::PRICES_CTE, self::SELLABLE_KEY).'
+             SELECT p.id, p.slug, p.title, p.image_url, p.platform, p.region, p.type, p.msrp_cents,
+                    pr.min_price_cents, pr.offer_count
+             FROM products p
+             JOIN prices pr ON pr.product_id = p.id   -- inner join: in stock only
+             '.$joins.'
+             WHERE '.$extraWhere.'
+             ORDER BY '.$orderBy.'
+             LIMIT :limit',
+            ['limit' => $limit],
+        );
+
+        return array_map($this->listItem(...), $rows);
+    }
+
     /** Product + all its offers (cheapest first, out-of-stock last), or null if the slug is unknown. */
     public function findBySlug(string $slug): ?array
     {

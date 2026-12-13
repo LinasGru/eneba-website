@@ -1,29 +1,32 @@
 import { useQuery } from '@tanstack/react-query'
-import { Link } from 'react-router'
 import { ErrorState } from '../components/ErrorState'
-import { api } from '../lib/api'
-import { useI18n } from '../lib/useI18n'
+import { BannerCarousel } from '../components/home/BannerCarousel'
+import { HomeBlocks, type BlockComponents } from '../components/home/HomeBlocks'
+import { ProductRail } from '../components/home/ProductRail'
+import { homeQuery } from '../lib/home'
 
-type Health = { status: string; db: string }
+/** Block type (from the API) -> React component. The only homepage knowledge the frontend has. */
+const blockComponents: BlockComponents = {
+  banner: BannerCarousel,
+  bestsellers: ProductRail,
+  deals: ProductRail,
+}
 
-// Placeholder until F6 (server-driven homepage blocks). Shows that the API wiring works.
+/** / — renders whatever GET /api/home returns. No hardcoded homepage content. */
 export function HomePage() {
-  const { t } = useI18n()
-  const health = useQuery({ queryKey: ['health'], queryFn: () => api<Health>('/api/health') })
+  const home = useQuery(homeQuery())
 
-  return (
-    <section className="space-y-4">
-      <h1 className="text-3xl font-bold">KeyBay</h1>
-      {health.isPending && <p className="text-muted">{t('home.checking')}</p>}
-      {health.isError && (
-        <ErrorState error={health.error} onRetry={() => void health.refetch()} retrying={health.isFetching} />
-      )}
-      {health.isSuccess && (
-        <p className="text-muted">
-          API: <span className="text-success">{health.data.status} (db {health.data.db})</span>
-        </p>
-      )}
-      <Link to="/store" className="btn-outline">{t('product.browse')}</Link>
-    </section>
-  )
+  if (home.isPending) {
+    return (
+      <div className="space-y-14">
+        <div className="aspect-[3/1] animate-pulse bg-surface" />
+        <div className="h-80 animate-pulse bg-surface" />
+      </div>
+    )
+  }
+  if (home.isError) {
+    return <ErrorState error={home.error} onRetry={() => void home.refetch()} retrying={home.isFetching} />
+  }
+
+  return <HomeBlocks blocks={home.data} components={blockComponents} />
 }

@@ -107,7 +107,12 @@ const en = {
 
   'notFound.text': 'This page does not exist.',
 
-  'home.checking': 'Checking API…',
+  'home.shopNow': 'Shop now',
+  'home.showAll': 'Show all',
+  'home.prevSlide': 'Previous slide',
+  'home.nextSlide': 'Next slide',
+  'home.goToSlide': 'Go to slide {n}',
+  'home.blockError': 'This section could not be displayed.',
 } as const
 
 export type MessageKey = keyof typeof en
@@ -206,7 +211,12 @@ const lt: Record<MessageKey, string> = {
 
   'notFound.text': 'Tokio puslapio nėra.',
 
-  'home.checking': 'Tikrinama API…',
+  'home.shopNow': 'Pirkti dabar',
+  'home.showAll': 'Rodyti viską',
+  'home.prevSlide': 'Ankstesnė skaidrė',
+  'home.nextSlide': 'Kita skaidrė',
+  'home.goToSlide': 'Eiti į skaidrę {n}',
+  'home.blockError': 'Šios skilties nepavyko parodyti.',
 }
 
 export const dictionaries: Record<Lang, Record<MessageKey, string>> = { en, lt }

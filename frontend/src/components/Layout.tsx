@@ -23,10 +23,9 @@ export function Layout() {
       <header className="sticky top-0 z-20">
         <div className="bg-page">
           <div className="mx-auto flex h-20 max-w-7xl items-center gap-6 px-4">
-            {/* Plain text, not a link: the homepage arrives in F6. */}
-            <span className="shrink-0 cursor-default text-3xl font-extrabold tracking-tight select-none">
+            <Link to="/" aria-label="KeyBay home" className="shrink-0 text-3xl font-extrabold tracking-tight select-none">
               key<span className="text-accent">bay</span>
-            </span>
+            </Link>
 
             <SearchBox />
 
