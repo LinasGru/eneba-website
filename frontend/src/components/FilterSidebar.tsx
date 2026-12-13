@@ -1,7 +1,7 @@
 import { useState, type FormEvent, type ReactNode } from 'react'
 import { csvValues, toggleCsv } from '../lib/filters'
-import { TYPE_LABELS } from '../lib/format'
-import type { FilterOptions, ProductType } from '../lib/types'
+import type { FilterOptions } from '../lib/types'
+import { useI18n } from '../lib/useI18n'
 
 type Props = {
   options: FilterOptions
@@ -69,6 +69,7 @@ const toCents = (eur: string) => {
 }
 
 export function FilterSidebar({ options, params, onChange }: Props) {
+  const { t, typeLabel, regionLabel } = useI18n()
   // Price inputs are local until submitted, so typing does not fire a request per keystroke.
   const [minEur, setMinEur] = useState(toEur(params.get('min_price')))
   const [maxEur, setMaxEur] = useState(toEur(params.get('max_price')))
@@ -82,27 +83,27 @@ export function FilterSidebar({ options, params, onChange }: Props) {
 
   return (
     <aside className="bg-panel">
-      <Panel title="Price range (EUR)">
+      <Panel title={t('filters.price')}>
         <form onSubmit={applyPrice} className="space-y-3">
           <div className="flex items-center gap-3">
-            <input inputMode="decimal" aria-label="Minimum price in euro" placeholder={String(Math.floor(options.price.min / 100))} value={minEur} onChange={(e) => setMinEur(e.target.value)} className={field} />
+            <input inputMode="decimal" aria-label={t('filters.min')} placeholder={String(Math.floor(options.price.min / 100))} value={minEur} onChange={(e) => setMinEur(e.target.value)} className={field} />
             <span>-</span>
-            <input inputMode="decimal" aria-label="Maximum price in euro" placeholder={String(Math.ceil(options.price.max / 100))} value={maxEur} onChange={(e) => setMaxEur(e.target.value)} className={field} />
+            <input inputMode="decimal" aria-label={t('filters.max')} placeholder={String(Math.ceil(options.price.max / 100))} value={maxEur} onChange={(e) => setMaxEur(e.target.value)} className={field} />
           </div>
-          <button type="submit" className="btn-outline w-full py-1.5 text-sm">Apply</button>
+          <button type="submit" className="btn-outline w-full py-1.5 text-sm">{t('filters.apply')}</button>
         </form>
       </Panel>
 
-      <Panel title="Type" count={csvValues(params.get('type')).length}>
-        <CheckboxList name="type" values={options.types} label={(v) => TYPE_LABELS[v as ProductType] ?? v} params={params} onChange={onChange} />
+      <Panel title={t('filters.type')} count={csvValues(params.get('type')).length}>
+        <CheckboxList name="type" values={options.types} label={typeLabel} params={params} onChange={onChange} />
       </Panel>
 
-      <Panel title="Platform" count={csvValues(params.get('platform')).length}>
+      <Panel title={t('filters.platform')} count={csvValues(params.get('platform')).length}>
         <CheckboxList name="platform" values={options.platforms} params={params} onChange={onChange} />
       </Panel>
 
-      <Panel title="Region" count={csvValues(params.get('region')).length}>
-        <CheckboxList name="region" values={options.regions} params={params} onChange={onChange} />
+      <Panel title={t('filters.region')} count={csvValues(params.get('region')).length}>
+        <CheckboxList name="region" values={options.regions} label={regionLabel} params={params} onChange={onChange} />
       </Panel>
     </aside>
   )

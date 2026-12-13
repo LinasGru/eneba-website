@@ -1,12 +1,14 @@
 import { Link } from 'react-router'
-import { discountPercent, formatEur } from '../lib/format'
+import { discountPercent } from '../lib/format'
 import type { ProductListItem } from '../lib/types'
+import { useI18n } from '../lib/useI18n'
 
 /**
  * Store card: portrait cover with the platform on a dark strip at its bottom,
  * dark body with title, region (teal), "From" + struck MSRP + lime discount, big price.
  */
 export function ProductCard({ product }: { product: ProductListItem }) {
+  const { t, money, regionLabel } = useI18n()
   const price = product.min_price_cents // null = out of stock
   const discount = discountPercent(price, product.msrp_cents)
 
@@ -30,23 +32,23 @@ export function ProductCard({ product }: { product: ProductListItem }) {
 
       <div className="flex flex-1 flex-col p-4">
         <h3 className="line-clamp-2 min-h-10 text-sm leading-5 font-bold">{product.title}</h3>
-        <p className="mt-2 text-sm font-bold tracking-wide text-teal uppercase">{product.region}</p>
+        <p className="mt-2 text-sm font-bold tracking-wide text-teal uppercase">{regionLabel(product.region)}</p>
 
         <div className="mt-auto pt-3">
           {price === null ? (
-            <p className="text-lg font-bold text-muted">Out of stock</p>
+            <p className="text-lg font-bold text-muted">{t('card.outOfStock')}</p>
           ) : (
             <>
               <p className="text-sm text-muted">
-                From{' '}
+                {t('card.from')}{' '}
                 {discount !== null && (
                   <>
-                    <span className="line-through">{formatEur(product.msrp_cents)}</span>{' '}
+                    <span className="line-through">{money(product.msrp_cents)}</span>{' '}
                     <span className="font-bold text-lime">-{discount}%</span>
                   </>
                 )}
               </p>
-              <p className="text-2xl leading-tight font-extrabold">{formatEur(price)}</p>
+              <p className="text-2xl leading-tight font-extrabold">{money(price)}</p>
             </>
           )}
         </div>

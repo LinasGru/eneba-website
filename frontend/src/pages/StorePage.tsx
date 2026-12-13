@@ -6,24 +6,10 @@ import { Pagination } from '../components/Pagination'
 import { ProductCard, ProductCardSkeleton } from '../components/ProductCard'
 import { filtersQuery, listParams, productsQuery } from '../lib/catalog'
 import { csvValues, toggleCsv } from '../lib/filters'
-import { formatEur, TYPE_LABELS } from '../lib/format'
-import type { ProductType } from '../lib/types'
+import { hasKey } from '../lib/i18n'
+import { useI18n } from '../lib/useI18n'
 
-const SORT_OPTIONS = [
-  { value: 'relevance', label: 'Most popular' },
-  { value: 'price_asc', label: 'Price: low to high' },
-  { value: 'price_desc', label: 'Price: high to low' },
-  { value: 'discount', label: 'Biggest discount' },
-  { value: 'newest', label: 'Newest' },
-]
-
-/** Page heading per single selected type, like a category page. */
-const HEADINGS: Record<ProductType, string> = {
-  game: 'Game keys – best prices',
-  dlc: 'DLC – expand your games',
-  gift_card: 'Gift cards – top up any wallet',
-  subscription: 'Subscriptions – Game Pass, PS Plus and more',
-}
+const SORTS = ['relevance', 'price_asc', 'price_desc', 'discount', 'newest'] as const
 
 /**
  * /store — heading, filter sidebar, active-filter chips, results count, sort, grid, pagination.
@@ -31,6 +17,7 @@ const HEADINGS: Record<ProductType, string> = {
  */
 export function StorePage() {
   const [params, setParams] = useSearchParams()
+  const { t, money, typeLabel, regionLabel } = useI18n()
   const products = useQuery(productsQuery(listParams(params)))
   const filters = useQuery(filtersQuery())
 
@@ -47,6 +34,8 @@ export function StorePage() {
     })
   }
 
+  const clearAll = () => setParams(new URLSearchParams())
+
   const goToPage = (page: number) => {
     update({ page: page > 1 ? String(page) : null })
     window.scrollTo({ top: 0, behavior: 'smooth' })
@@ -58,7 +47,7 @@ export function StorePage() {
     for (const v of csvValues(params.get(name))) {
       chips.push({
         key: `${name}:${v}`,
-        label: name === 'type' ? (TYPE_LABELS[v as ProductType] ?? v) : v,
+        label: name === 'type' ? typeLabel(v) : name === 'region' ? regionLabel(v) : v,
         remove: { [name]: toggleCsv(params.get(name), v) },
       })
     }
@@ -68,14 +57,14 @@ export function StorePage() {
   if (min || max) {
     chips.push({
       key: 'price',
-      label: `${min ? formatEur(Number(min)) : '€0'} – ${max ? formatEur(Number(max)) : '∞'}`,
+      label: `${min ? money(Number(min)) : money(0)} – ${max ? money(Number(max)) : '∞'}`,
       remove: { min_price: null, max_price: null },
     })
   }
 
   const types = csvValues(params.get('type'))
-  const onlyType = types.length === 1 ? types[0] : undefined
-  const heading = onlyType && onlyType in HEADINGS ? HEADINGS[onlyType as ProductType] : 'All products – best prices'
+  const headingKey = `store.heading.${types.length === 1 ? types[0] : 'all'}`
+  const heading = hasKey(headingKey) ? t(headingKey) : t('store.heading.all')
   const data = products.data
 
   return (
@@ -101,24 +90,24 @@ export function StorePage() {
                   type="button"
                   onClick={() => update(c.remove)}
                   className="flex items-center gap-2 rounded-full bg-surface px-4 py-2 text-sm font-semibold hover:bg-surface-2"
-                  aria-label={`Remove filter ${c.label}`}
+                  aria-label={t('store.removeFilter', { label: c.label })}
                 >
                   {c.label}
                   <span aria-hidden="true" className="text-muted">✕</span>
                 </button>
               ))}
-              <button type="button" className="text-lg text-accent hover:underline" onClick={() => setParams(new URLSearchParams())}>
-                Clear all
+              <button type="button" className="text-lg text-accent hover:underline" onClick={clearAll}>
+                {t('store.clearAll')}
               </button>
             </div>
           )}
 
           <div className="flex flex-wrap items-center justify-between gap-3">
             <p>
-              Results: <span className="font-bold">{data ? data.total : '…'}</span>
+              {t('store.results')} <span className="font-bold">{data ? data.total : '…'}</span>
             </p>
             <label className="flex items-center gap-2 font-bold">
-              <span className="sr-only">Sort by</span>
+              <span className="sr-only">{t('store.sortBy')}</span>
               <svg viewBox="0 0 24 24" aria-hidden="true" className="size-5" fill="none" stroke="currentColor" strokeWidth="2">
                 <path d="M7 4v16m0 0-3-3m3 3 3-3M14 6h7M14 12h5M14 18h3" strokeLinecap="round" strokeLinejoin="round" />
               </svg>
@@ -127,9 +116,9 @@ export function StorePage() {
                 onChange={(e) => update({ sort: e.target.value === 'relevance' ? null : e.target.value })}
                 className="cursor-pointer bg-transparent text-lg font-bold focus:outline-none [&>option]:bg-surface"
               >
-                {SORT_OPTIONS.map((o) => (
-                  <option key={o.value} value={o.value}>
-                    {o.label}
+                {SORTS.map((s) => (
+                  <option key={s} value={s}>
+                    {t(`sort.${s}`)}
                   </option>
                 ))}
               </select>
@@ -148,9 +137,9 @@ export function StorePage() {
 
           {data && data.items.length === 0 && (
             <div className="bg-surface p-10 text-center">
-              <p className="text-lg font-bold">No products match these filters.</p>
-              <button type="button" className="btn-outline mt-4" onClick={() => setParams(new URLSearchParams())}>
-                Clear all filters
+              <p className="text-lg font-bold">{t('store.noResults')}</p>
+              <button type="button" className="btn-outline mt-4" onClick={clearAll}>
+                {t('store.clearAllFilters')}
               </button>
             </div>
           )}

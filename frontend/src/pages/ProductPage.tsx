@@ -3,12 +3,14 @@ import { Link, useParams } from 'react-router'
 import { ErrorState } from '../components/ErrorState'
 import { ApiError } from '../lib/api'
 import { productQuery } from '../lib/catalog'
-import { discountPercent, formatEur, TYPE_LABELS } from '../lib/format'
+import { discountPercent } from '../lib/format'
 import type { Offer } from '../lib/types'
+import { useI18n } from '../lib/useI18n'
 
 /** /product/:slug — cover + details, best price box, and every seller's offer (cheapest first). */
 export function ProductPage() {
   const { slug = '' } = useParams()
+  const { t, money, number, date, typeLabel, regionLabel } = useI18n()
   const product = useQuery(productQuery(slug))
 
   if (product.isPending) {
@@ -28,8 +30,8 @@ export function ProductPage() {
     if (product.error instanceof ApiError && product.error.status === 404) {
       return (
         <section className="py-16 text-center">
-          <h1 className="text-3xl font-extrabold">Product not found</h1>
-          <Link to="/store" className="btn-outline mt-6">Browse the store</Link>
+          <h1 className="text-3xl font-extrabold">{t('product.notFound')}</h1>
+          <Link to="/store" className="btn-outline mt-6">{t('product.browse')}</Link>
         </section>
       )
     }
@@ -39,13 +41,19 @@ export function ProductPage() {
   const p = product.data
   const best = p.offers.find((o) => o.in_stock > 0) ?? null
   const discount = discountPercent(p.min_price_cents, p.msrp_cents)
+  const details: [string, string][] = [
+    [t('product.platform'), p.platform],
+    [t('product.type'), typeLabel(p.type)],
+    ...(p.genre ? [[t('product.genre'), p.genre] as [string, string]] : []),
+    ...(p.release_date ? [[t('product.released'), date(p.release_date)] as [string, string]] : []),
+  ]
 
   return (
     <div className="space-y-10">
       <nav className="text-sm text-muted">
-        <Link to="/store" className="hover:text-white">Store</Link>
+        <Link to="/store" className="hover:text-white">{t('product.store')}</Link>
         <span className="mx-2">›</span>
-        <Link to={`/store?type=${p.type}`} className="hover:text-white">{TYPE_LABELS[p.type]}</Link>
+        <Link to={`/store?type=${p.type}`} className="hover:text-white">{typeLabel(p.type)}</Link>
         <span className="mx-2">›</span>
         <Link to={`/store?platform=${encodeURIComponent(p.platform)}`} className="hover:text-white">{p.platform}</Link>
       </nav>
@@ -58,14 +66,9 @@ export function ProductPage() {
 
         <div className="space-y-5">
           <h1 className="text-3xl leading-tight font-extrabold">{p.title}</h1>
-          <p className="text-lg font-bold tracking-wide text-teal uppercase">{p.region}</p>
+          <p className="text-lg font-bold tracking-wide text-teal uppercase">{regionLabel(p.region)}</p>
           <dl className="grid max-w-md grid-cols-[auto_1fr] gap-x-6 gap-y-2">
-            {[
-              ['Platform', p.platform],
-              ['Type', TYPE_LABELS[p.type]],
-              ...(p.genre ? [['Genre', p.genre]] : []),
-              ...(p.release_date ? [['Release date', p.release_date]] : []),
-            ].map(([k, v]) => (
+            {details.map(([k, v]) => (
               <div key={k} className="contents">
                 <dt className="text-muted">{k}</dt>
                 <dd className="font-semibold">{v}</dd>
@@ -80,32 +83,32 @@ export function ProductPage() {
           {best ? (
             <>
               <p className="text-sm text-muted">
-                Best offer from <span className="font-bold text-white">{best.seller.name}</span>
+                {t('product.bestOffer')} <span className="font-bold text-white">{best.seller.name}</span>
               </p>
               <div>
                 {discount !== null && (
                   <p className="text-sm text-muted">
-                    <span className="line-through">{formatEur(p.msrp_cents)}</span>{' '}
+                    <span className="line-through">{money(p.msrp_cents)}</span>{' '}
                     <span className="font-bold text-lime">-{discount}%</span>
                   </p>
                 )}
-                <p className="text-4xl font-extrabold">{formatEur(best.price_cents)}</p>
+                <p className="text-4xl font-extrabold">{money(best.price_cents)}</p>
               </div>
               <AddToCartButton offer={best} big />
               <ul className="space-y-1 text-sm text-muted">
-                <li>✓ Digital key, delivered instantly after payment</li>
-                <li>✓ {best.in_stock} in stock from this seller</li>
+                <li>✓ {t('product.instant')}</li>
+                <li>✓ {t('product.sellerStock', { n: best.in_stock })}</li>
               </ul>
             </>
           ) : (
-            <p className="text-lg font-bold text-muted">Out of stock from every seller.</p>
+            <p className="text-lg font-bold text-muted">{t('product.allOut')}</p>
           )}
         </aside>
       </div>
 
       <section className="space-y-4">
         <h2 className="text-2xl font-extrabold">
-          Offers from sellers <span className="text-lg font-semibold text-muted">({p.offers.length})</span>
+          {t('product.offers')} <span className="text-lg font-semibold text-muted">({p.offers.length})</span>
         </h2>
         <ul className="space-y-2">
           {p.offers.map((o) => (
@@ -113,13 +116,13 @@ export function ProductPage() {
               <div className="min-w-44 flex-1">
                 <p className="font-bold">{o.seller.name}</p>
                 <p className="text-sm text-muted">
-                  <span className="text-accent">★</span> {o.seller.rating.toFixed(2)} · {o.seller.sales_count.toLocaleString('en-IE')} sales
+                  <span className="text-accent">★</span> {o.seller.rating.toFixed(2)} · {t('product.sales', { n: number(o.seller.sales_count) })}
                 </p>
               </div>
               <p className={`text-sm font-semibold ${o.in_stock > 0 ? 'text-lime' : 'text-muted'}`}>
-                {o.in_stock > 0 ? `${o.in_stock} in stock` : 'Out of stock'}
+                {o.in_stock > 0 ? t('product.inStock', { n: o.in_stock }) : t('product.outOfStock')}
               </p>
-              <p className="w-28 text-right text-2xl font-extrabold">{formatEur(o.price_cents)}</p>
+              <p className="w-28 text-right text-2xl font-extrabold">{money(o.price_cents)}</p>
               <AddToCartButton offer={o} />
             </li>
           ))}
@@ -131,15 +134,16 @@ export function ProductPage() {
 
 /** Placeholder until the cart exists (F8): the button is rendered but disabled. */
 function AddToCartButton({ offer, big = false }: { offer: Offer; big?: boolean }) {
+  const { t, money } = useI18n()
   return (
     <button
       type="button"
       disabled
-      title="Cart coming soon"
+      title={t('product.cartSoon')}
       className={`btn-primary ${big ? 'w-full py-4 text-lg' : 'px-5 py-2.5 text-sm'}`}
-      aria-label={`Add to cart: ${offer.seller.name}, ${formatEur(offer.price_cents)}`}
+      aria-label={t('product.addToCartLabel', { seller: offer.seller.name, price: money(offer.price_cents) })}
     >
-      Add to cart
+      {t('product.addToCart')}
     </button>
   )
 }

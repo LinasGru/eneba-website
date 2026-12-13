@@ -1,13 +1,7 @@
 import { Link, Outlet, useLocation } from 'react-router'
-
-const NAV = [
-  { to: '/store', label: 'All products' },
-  { to: '/store?type=game', label: 'Games' },
-  { to: '/store?type=gift_card', label: 'Gift cards' },
-  { to: '/store?type=subscription', label: 'Subscriptions' },
-  { to: '/store?type=dlc', label: 'DLC' },
-  { to: '/store?sort=discount', label: 'Deals' },
-]
+import { useI18n } from '../lib/useI18n'
+import { CategoriesMenu } from './CategoriesMenu'
+import { LanguageSelect } from './LanguageSelect'
 
 function SearchIcon() {
   return (
@@ -20,16 +14,27 @@ function SearchIcon() {
 
 export function Layout() {
   const { pathname, search } = useLocation()
+  const { t } = useI18n()
   const current = pathname + search
+
+  const nav = [
+    { to: '/store', label: t('nav.all') },
+    { to: '/store?type=game', label: t('type.game') },
+    { to: '/store?type=gift_card', label: t('type.gift_card') },
+    { to: '/store?type=subscription', label: t('type.subscription') },
+    { to: '/store?type=dlc', label: t('type.dlc') },
+    { to: '/store?sort=discount', label: t('nav.deals') },
+  ]
 
   return (
     <div className="flex min-h-screen flex-col">
       <header className="sticky top-0 z-20">
         <div className="bg-page">
           <div className="mx-auto flex h-20 max-w-7xl items-center gap-6 px-4">
-            <Link to="/" className="shrink-0 text-3xl font-extrabold tracking-tight">
+            {/* Plain text, not a link: the homepage arrives in F6. */}
+            <span className="shrink-0 cursor-default text-3xl font-extrabold tracking-tight select-none">
               key<span className="text-accent">bay</span>
-            </Link>
+            </span>
 
             {/* Header search: wired to autocomplete in F5 (Search). */}
             <label className="flex h-12 flex-1 items-center gap-3 border border-white/80 px-4 text-white/70">
@@ -37,25 +42,19 @@ export function Layout() {
               <input
                 type="search"
                 disabled
-                placeholder="Search games, gift cards and more"
-                title="Search arrives in the next update"
+                placeholder={t('header.search')}
                 className="w-full bg-transparent text-lg font-semibold placeholder:text-white/60 focus:outline-none disabled:cursor-not-allowed"
               />
             </label>
 
-            <span className="hidden text-sm font-semibold sm:block">English | EUR</span>
+            <LanguageSelect />
           </div>
         </div>
 
         <nav className="bg-band">
           <div className="mx-auto flex h-12 max-w-7xl items-center gap-1 overflow-x-auto px-4">
-            <span className="mr-2 flex items-center gap-2 font-semibold whitespace-nowrap">
-              <svg viewBox="0 0 24 24" aria-hidden="true" className="size-5" fill="none" stroke="currentColor" strokeWidth="2">
-                <path d="M3 6h18M3 12h18M3 18h18" strokeLinecap="round" />
-              </svg>
-              Categories
-            </span>
-            {NAV.map((item) => (
+            <CategoriesMenu />
+            {nav.map((item) => (
               <Link
                 key={item.to}
                 to={item.to}
@@ -72,9 +71,7 @@ export function Layout() {
         <Outlet />
       </main>
 
-      <footer className="bg-band py-6 text-center text-sm text-muted">
-        KeyBay — demo marketplace. No real keys or payments.
-      </footer>
+      <footer className="bg-band py-6 text-center text-sm text-muted">{t('footer.text')}</footer>
     </div>
   )
 }
