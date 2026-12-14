@@ -8,6 +8,7 @@ import { filtersQuery, listParams, productsQuery } from '../lib/catalog'
 import { csvValues, toggleCsv } from '../lib/filters'
 import { hasKey } from '../lib/i18n'
 import { useI18n } from '../lib/useI18n'
+import { useDocumentTitle } from '../lib/useDocumentTitle'
 
 const SORTS = ['relevance', 'price_asc', 'price_desc', 'discount', 'newest'] as const
 
@@ -67,6 +68,7 @@ export function StorePage({ mode = 'store' }: { mode?: 'store' | 'search' }) {
   const types = csvValues(params.get('type'))
   const headingKey = `store.heading.${types.length === 1 ? types[0] : 'all'}`
   const heading = q ? t('search.heading', { q }) : hasKey(headingKey) ? t(headingKey) : t('store.heading.all')
+  useDocumentTitle(heading)
   const data = products.data
 
   return (

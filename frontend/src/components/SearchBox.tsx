@@ -98,7 +98,8 @@ export function SearchBox() {
   const optionId = (i: number) => `${listId}-opt-${i}`
 
   return (
-    <div ref={rootRef} className="relative flex-1">
+    // Phones: a full-width second row under logo/cart. md+: fills the space between them.
+    <div ref={rootRef} className="relative order-last basis-full md:order-none md:basis-auto md:flex-1">
       <form
         role="search"
         onSubmit={(e) => {

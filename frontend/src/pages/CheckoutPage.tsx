@@ -5,6 +5,7 @@ import { createOrder, refreshStock } from '../lib/orders'
 import { queryClient } from '../lib/queryClient'
 import { useI18n } from '../lib/useI18n'
 import { cartSubtotal, useCartStore } from '../stores/cartStore'
+import { useDocumentTitle } from '../lib/useDocumentTitle'
 
 type OutOfStock = { offer_id: number; available: number }
 
@@ -15,6 +16,7 @@ type OutOfStock = { offer_id: number; available: number }
  */
 export function CheckoutPage() {
   const { t, money } = useI18n()
+  useDocumentTitle(t('checkout.title'))
   const navigate = useNavigate()
   const lines = useCartStore((s) => s.lines)
   const { clear, setQuantity, remove } = useCartStore.getState()

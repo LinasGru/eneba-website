@@ -6,6 +6,7 @@ import { login, register, safeNext } from '../lib/auth'
 import type { MessageKey } from '../lib/i18n'
 import { useI18n } from '../lib/useI18n'
 import { useAuthStore, useIsLoggedIn } from '../stores/authStore'
+import { useDocumentTitle } from '../lib/useDocumentTitle'
 
 /** Server error -> message key. Field violations (422) are shown next to the fields instead. */
 function errorKey(error: unknown, mode: 'login' | 'register'): MessageKey {
@@ -20,6 +21,7 @@ function errorKey(error: unknown, mode: 'login' | 'register'): MessageKey {
 /** /login and /register: same form, different endpoint and wording. */
 export function AuthPage({ mode }: { mode: 'login' | 'register' }) {
   const { t } = useI18n()
+  useDocumentTitle(t(mode === 'login' ? 'auth.loginTitle' : 'auth.registerTitle'))
   const navigate = useNavigate()
   const [params] = useSearchParams()
   const next = safeNext(params.get('next'))

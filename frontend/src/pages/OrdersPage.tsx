@@ -4,10 +4,12 @@ import { ErrorState } from '../components/ErrorState'
 import { OrderStatusBadge } from '../components/OrderStatusBadge'
 import { ordersQuery } from '../lib/orders'
 import { useI18n } from '../lib/useI18n'
+import { useDocumentTitle } from '../lib/useDocumentTitle'
 
 /** /orders (login required) — order history, newest first. */
 export function OrdersPage() {
   const { t, money, date } = useI18n()
+  useDocumentTitle(t('orders.title'))
   const orders = useQuery(ordersQuery())
 
   return (

@@ -8,12 +8,14 @@ import { discountPercent } from '../lib/format'
 import type { Offer, ProductDetail } from '../lib/types'
 import { useI18n } from '../lib/useI18n'
 import { MAX_QUANTITY, useCartStore } from '../stores/cartStore'
+import { useDocumentTitle } from '../lib/useDocumentTitle'
 
 /** /product/:slug — cover + details, best price box, and every seller's offer (cheapest first). */
 export function ProductPage() {
   const { slug = '' } = useParams()
   const { t, money, number, date, typeLabel, regionLabel } = useI18n()
   const product = useQuery(productQuery(slug))
+  useDocumentTitle(product.data?.title)
 
   if (product.isPending) {
     return (

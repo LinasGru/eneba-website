@@ -24,18 +24,18 @@ export function Layout() {
     <div className="flex min-h-screen flex-col">
       <header className="sticky top-0 z-20">
         <div className="bg-page">
-          <div className="mx-auto flex h-20 max-w-7xl items-center gap-6 px-4">
+          <div className="mx-auto flex min-h-20 max-w-7xl flex-wrap items-center gap-x-6 gap-y-3 px-4 py-3">
             <Link to="/" aria-label="KeyBay home" className="shrink-0 text-3xl font-extrabold tracking-tight select-none">
               key<span className="text-accent">bay</span>
             </Link>
 
             <SearchBox />
 
-            <LanguageSelect />
-
-            <AccountMenu />
-
-            <CartLink />
+            <div className="ml-auto flex items-center gap-5 md:ml-0">
+              <LanguageSelect />
+              <AccountMenu />
+              <CartLink />
+            </div>
           </div>
         </div>
 

@@ -19,6 +19,28 @@ Depth focus: **Search** (typo tolerance, partial names, autocomplete, ranking) a
 The API runs on Render's free tier and sleeps when idle: the first request after a pause can take 30–60 s.
 The frontend shows "API unavailable — retry in a minute" with a Retry button meanwhile.
 
+### Try it (2 minutes)
+
+1. Type **`wicher`** in the header search: the autocomplete still finds *The Witcher 3* (typo tolerance).
+2. Open a product, **Add to cart**, open the cart, **Continue to checkout** → you are sent to log in;
+   **create an account** (any email, 8+ character password) and you come back to checkout.
+3. **Reserve keys and pay**: the keys are held for 15 minutes (countdown).
+4. Pay with **`4000 0000 0000 0002`** → declined, keys released (the product's stock goes back up).
+   "Put items back in the cart", check out again and pay with **`4242 4242 4242 4242`** → the keys appear.
+5. **My orders** shows the history; paid orders show their keys with a copy button.
+
+## What is implemented
+
+| Area | Highlights | Details |
+|------|-----------|---------|
+| Store | Filters (platform, region, type, price), sort, pagination, all state in the URL | `/api/products`, [API](#api) |
+| Search | `pg_trgm` typo tolerance, partial names, relevance tiers, debounced ARIA autocomplete | [Search](#search) |
+| Product | All sellers' offers, cheapest in-stock first, live stock counts | `/api/products/{slug}` |
+| Homepage | Server-driven blocks rendered via a type → component map, error boundary per block | [Homepage](#homepage-server-driven) |
+| Auth | Register/login with JWT, password hashing, login throttling (429), backend-enforced 401/403 | [Authentication](#authentication) |
+| Checkout | Server-side prices, `FOR UPDATE SKIP LOCKED` reservation, lazy 15-min expiry, idempotent payment | [Checkout](#checkout) |
+| Quality | 55 PHPUnit tests (real Postgres), 12 Vitest tests, strict TypeScript, EN/LT UI, JSON errors everywhere | [Tests](#tests) |
+
 ## Design
 
 Layout and visual language follow eneba.com (reference screenshots kept outside the repo; they are Eneba's
@@ -30,10 +52,25 @@ Name, logo and cover art are our own (generated placeholders); tokens live in `f
 ## Repository layout
 
 ```
-backend/    Symfony API (src/Controller, src/EventListener, ...)
-frontend/   React SPA (src/pages, src/components, src/lib)
-docs/ai-chat/  exported AI chat logs
-neon.ts, .neon  Neon CLI project link / branch policy (created by `neon init`)
+backend/
+  src/Controller/      thin HTTP layer: Auth, Product, Search, Home, Order, Health, Root
+  src/Repository/      ProductSearchRepository (catalog + search SQL), UserRepository
+  src/Service/         OrderService (reservation, payment, delivery)
+  src/Dto/             validated request bodies / query strings
+  src/Security/        JWT + login response shaping
+  src/EventListener/   ApiExceptionListener: every /api error as JSON
+  src/Env/             PemEnvVarProcessor (JWT keys from env vars)
+  src/Entity, migrations/   schema (Doctrine) + hand-written pg_trgm index and CHECK constraints
+  src/Command/SeedCommand   deterministic demo data (app:seed)
+  tests/               Smoke, Catalog, Search, Home, Auth, Checkout, Env
+frontend/src/
+  pages/               one file per route
+  components/          header pieces, cards, SearchBox, RequireAuth, home blocks
+  lib/                 api client, queries, i18n, auth helpers
+  stores/              Zustand: auth, cart, language
+docs/ai-chat/          exported AI chat logs
+render.yaml            Render Blueprint (backend); frontend/vercel.json for Vercel
+neon.ts, .neon         Neon CLI project link (created by `neon init`)
 ```
 
 ## Local setup
@@ -59,7 +96,7 @@ php bin/console doctrine:migrations:migrate -n   # schema (Neon dev branch)
 php bin/console app:seed                         # demo catalog; wipes catalog + orders, keeps users
 
 php -S 127.0.0.1:8000 -t public
-curl http://127.0.0.1:8000/api/health   # {"status":"ok","db":"ok"}
+curl http://127.0.0.1:8000/api/health   # {"status":"ok","db":"ok","jwt":"ok"}
 ```
 
 ### Tests
@@ -69,8 +106,21 @@ PHPUnit runs against the Neon `test` branch (`backend/.env.test.local`), migrate
 ```bash
 php bin/console doctrine:migrations:migrate -n --env=test
 php bin/console app:seed --env=test
-php bin/phpunit
+php bin/phpunit          # 55 tests
 ```
+
+| Suite | What it proves |
+|-------|----------------|
+| `Smoke` | health, seed counts, trigram index, CHECK constraints |
+| `Catalog` | filters, sorts, pagination, 422s, stock rules incl. expired reservations |
+| `Search` | typos, partial names, ranking, autocomplete limits, LIKE wildcards are literal |
+| `Home` | block order from the DB, every source works, in-stock only, paid orders drive bestsellers |
+| `Auth` | hashing, duplicates, validation, no account enumeration, tampered token, throttling → 429 |
+| `Checkout` | server prices, 409 rollback, idempotent pay, decline releases keys, 401/403, expiry, `SKIP LOCKED` with two connections |
+| `Env` | JWT keys survive mangled pasting |
+| Vitest | homepage block isolation, route guard + safe redirects, cart limits |
+
+Tests clean up after themselves (fresh users per test, keys restored), so the shared `test` branch stays seeded.
 
 ### Frontend
 
@@ -139,8 +189,8 @@ Browser ──► Vercel (static SPA, frontend/) ──fetch──► Render (Do
 | `APP_SECRET`        | generated by Render                                                      |
 | `DATABASE_URL`      | Neon `production` branch, pooled, with `&serverVersion=18&charset=utf8` |
 | `CORS_ALLOW_ORIGIN` | regex of the Vercel origin, e.g. `^https://keybay\.vercel\.app$`        |
-| `JWT_SECRET_KEY`    | PEM **contents** of the private key (a separate pair from local dev)     |
-| `JWT_PUBLIC_KEY`    | PEM **contents** of the public key                                       |
+| `JWT_SECRET_KEY`    | the private key: PEM contents, or the PEM base64-encoded on one line (a separate pair from local dev) |
+| `JWT_PUBLIC_KEY`    | the public key, same formats                                             |
 | `JWT_PASSPHRASE`    | passphrase of that private key                                           |
 
 **Frontend — Vercel** (root directory `frontend/`, framework preset Vite)
@@ -306,4 +356,5 @@ What was simplified, why, and how it would be done in production.
 | JWT kept in `localStorage`, 1 h lifetime, no refresh token; logout only forgets the token | Simple to explain; the API has no cookies, so no CSRF handling is needed | Short-lived access token in memory + refresh token in an `httpOnly`, `Secure`, `SameSite` cookie with rotation; server-side revocation (token blocklist) on logout and password change |
 | No email verification, password reset or account deletion | Out of scope for a demo shop | Verification and reset links via a mail service (signed, expiring tokens), GDPR deletion/export |
 | Login throttling counters in the filesystem cache | One Render instance | Shared store (Redis) so the limit holds across instances; CAPTCHA after repeated failures |
+| No CI pipeline; tests are run locally before each commit (Vercel and Render only build) | One developer, short project | GitHub Actions: lint, Vitest and PHPUnit against a throwaway Neon branch per run, required before merge and deploy |
 | Tests share one seeded Neon `test` branch (no per-test isolation) | No local Postgres; tests are few | Per-run DB (Neon branch per CI run or Testcontainers) and transaction rollback per test |

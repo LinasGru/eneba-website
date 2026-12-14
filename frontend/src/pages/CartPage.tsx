@@ -1,10 +1,12 @@
 import { Link } from 'react-router'
 import { useI18n } from '../lib/useI18n'
 import { cartSubtotal, MAX_QUANTITY, useCartStore, type CartLine } from '../stores/cartStore'
+import { useDocumentTitle } from '../lib/useDocumentTitle'
 
 /** /cart — edit quantities, remove lines, go to checkout. Prices here are a preview only. */
 export function CartPage() {
   const { t, money } = useI18n()
+  useDocumentTitle(t('cart.title'))
   const lines = useCartStore((s) => s.lines)
 
   if (lines.length === 0) {

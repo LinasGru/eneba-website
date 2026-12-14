@@ -9,6 +9,7 @@ import { queryClient } from '../lib/queryClient'
 import type { Order } from '../lib/types'
 import { useI18n } from '../lib/useI18n'
 import { useCartStore } from '../stores/cartStore'
+import { useDocumentTitle } from '../lib/useDocumentTitle'
 
 const TEST_CARDS = [
   { number: '4242 4242 4242 4242', key: 'pay.cardSuccess' },
@@ -23,6 +24,7 @@ export function OrderPage() {
   const { t, money, date, regionLabel } = useI18n()
   const id = Number(useParams().id)
   const order = useQuery({ ...orderQuery(id), enabled: Number.isInteger(id) && id > 0 })
+  useDocumentTitle(Number.isInteger(id) ? t('orders.number', { id }) : null)
 
   if (order.isPending) return <div className="mx-auto h-96 max-w-3xl animate-pulse bg-surface" />
   if (order.isError) {
