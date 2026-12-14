@@ -1,7 +1,9 @@
 lexik_jwt_authentication:
-    secret_key: '%env(resolve:JWT_SECRET_KEY)%'
-    public_key: '%env(resolve:JWT_PUBLIC_KEY)%'
-    pass_phrase: '%env(JWT_PASSPHRASE)%'
+    # Locally a file path; on Render the PEM itself. pem: repairs PEMs whose newlines a dashboard mangled
+    # (App\Env\PemEnvVarProcessor); trim: drops stray whitespace pasted around the passphrase.
+    secret_key: '%env(pem:resolve:JWT_SECRET_KEY)%'
+    public_key: '%env(pem:resolve:JWT_PUBLIC_KEY)%'
+    pass_phrase: '%env(trim:JWT_PASSPHRASE)%'
     # 1 hour; the frontend logs out on the first 401 after that.
     token_ttl: 3600
     # The JWT is read only from the Authorization header (no cookies -> no CSRF surface).

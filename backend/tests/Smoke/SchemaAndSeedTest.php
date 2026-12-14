@@ -17,7 +17,7 @@ final class SchemaAndSeedTest extends WebTestCase
         $client->request('GET', '/api/health');
 
         self::assertResponseIsSuccessful();
-        self::assertSame(['status' => 'ok', 'db' => 'ok'], json_decode($client->getResponse()->getContent(), true));
+        self::assertSame(['status' => 'ok', 'db' => 'ok', 'jwt' => 'ok'], json_decode($client->getResponse()->getContent(), true));
     }
 
     public function testSeedDataAndTrigramIndexExist(): void

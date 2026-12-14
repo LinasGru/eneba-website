@@ -126,7 +126,12 @@ Browser ──► Vercel (static SPA, frontend/) ──fetch──► Render (Do
 - Two-stage build: Composer installs `vendor/` without dev packages; runtime is `php:8.3-apache` with `pdo_pgsql`, `intl`, `opcache`.
 - Apache listens on Render's `$PORT`, serves `public/`, falls back to `index.php`, and forwards the `Authorization` header (needed for JWT).
 - `docker/entrypoint.sh` runs `doctrine:migrations:migrate` on every start, then starts Apache.
-- Health check: `GET /api/health` (503 if the DB is unreachable, so a broken deploy is not promoted).
+- Health check: `GET /api/health` → `{status, db, jwt}`. 503 if the DB is unreachable (a broken deploy is not
+  promoted); `jwt: "error"` if the key pair / passphrase from the environment cannot sign a token.
+- JWT keys may be pasted as multi-line PEM, as PEM whose newlines the dashboard turned into spaces or `\n`, or
+  base64-encoded on one line — `App\Env\PemEnvVarProcessor` (`%env(pem:…)%`) rebuilds a valid PEM.
+- Behind Cloudflare + Render's load balancer: `trusted_proxies` lists exactly those hops, so the client IP
+  (used by login throttling) is the address Cloudflare saw and cannot be spoofed with `X-Forwarded-For`.
 
 | Render env var      | Value                                                                    |
 |---------------------|--------------------------------------------------------------------------|
